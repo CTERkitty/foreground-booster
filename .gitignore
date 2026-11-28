@@ -53,6 +53,8 @@ TestResults/
 /docs/refactor-baseline/
 /docs/_t6-backup/
 /docs/screenshots/
+/.expert-lessons.md
+/.expert-lessons-history/
 
 # ---- backup / editor / OS junk ----
 *.bak*
