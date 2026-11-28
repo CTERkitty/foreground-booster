@@ -1,0 +1,63 @@
+# ---- build output (SDK defaults) ----
+bin/
+obj/
+dist/
+artifacts/
+
+# ---- IDE / tooling ----
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# ---- local / transient ----
+*.log
+*.tmp
+TestResults/
+
+# ---- internal / process docs (excluded from the public repo) ----
+# NOTE: these files stay on disk; they are only kept out of git.
+/docs/ANALYSIS-LOGS-2026-11-22.md
+/docs/ANALYSIS-LOGS-2026-11-28.md
+/docs/INCIDENT-2026-11-24.md
+/docs/PLAN.md
+/docs/PLAN-v1.2-DELTA.md
+/docs/REFACTOR-REPORT.md
+/docs/T1-REPORT.md
+/docs/T2-REPORT.md
+/docs/T3-REPORT.md
+/docs/T4-REPORT.md
+/docs/T5-REPORT.md
+/docs/T6-REPORT.md
+/docs/T7-REPORT.md
+/docs/T8-REPORT.md
+/docs/T9-REPORT.md
+/docs/T9b-REPORT.md
+/docs/T10-REPORT.md
+/docs/T11-REPORT.md
+/docs/T13-REPORT.md
+/docs/T14-REPORT.md
+/docs/T6-交付报告.md
+/docs/T8-浅色主题与跟随系统-报告.md
+/docs/T9-浅色细节精调-报告.md
+/docs/*报告*.md
+/docs/*改动点*.md
+
+# ---- internal directories (kept on disk, excluded from git) ----
+# Anchored on purpose: a bare "screenshots/" would also hide the public
+# assets/screenshots/ directory added later by W2.
+/_acc/
+/.expert-taskboards/
+/docs/refactor-baseline/
+/docs/_t6-backup/
+/docs/screenshots/
+
+# ---- backup / editor / OS junk ----
+*.bak*
+*.pdb
+*.orig
+*.rej
+.DS_Store
+Thumbs.db

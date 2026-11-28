@@ -1,0 +1,147 @@
+<UserControl x:Class="Fb.App.Views.MainView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+    <ScrollViewer 
+                  VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+        <!-- 底部留 118px：悬浮 Dock 覆盖在内容之上，滚到底时最后一张卡片不会被挡住 -->
+        <StackPanel Margin="28,18,28,118">
+
+            <!-- ================= 主开关 + 档位 ================= -->
+            <Border Style="{StaticResource Card}" Padding="26,24">
+                <StackPanel>
+                    <!-- 620×76 胶囊开关：居中对齐。档位提示在胶囊内部（副文字），不再另起三行 -->
+                    <Button Style="{StaticResource CapsuleToggle}"
+                            Width="620"
+                            HorizontalAlignment="Center"
+                            Command="{Binding ToggleCommand}"
+                            Content="{Binding PowerButtonText}"
+                            ToolTip="点击切换：开启后压制/提升前台进程，关闭时恢复所有改动" />
+
+                    <!-- 档位分段：紧跟按钮下方，和按钮同宽 -->
+                    <Border Background="{DynamicResource CardAltBrush}" CornerRadius="28" Padding="4"
+                            MaxWidth="620" Margin="0,22,0,0" HorizontalAlignment="Stretch">
+                        <UniformGrid Columns="4" Height="48">
+                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="轻度"
+                                         IsChecked="{Binding IsTierLight, Mode=TwoWay}" />
+                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="标准"
+                                         IsChecked="{Binding IsTierStandard, Mode=TwoWay}" />
+                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="重任务"
+                                         IsChecked="{Binding IsTierHeavy, Mode=TwoWay}" />
+                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="自定义" IsEnabled="False"
+                                         ToolTip="Core 的策略档案构造是私有的，只有三档；没有自定义入口就不摆假开关。" />
+                        </UniformGrid>
+                    </Border>
+
+                    <!-- 只在「改了档位但还没关闭并恢复」时出现；平时不占位 -->
+                    <TextBlock Text="{Binding TierHint}" Style="{StaticResource DimText}"
+                               Margin="4,12,4,0" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               Visibility="{Binding TierHint, Converter={StaticResource EmptyToCollapsed}}" />
+
+                    <!-- 启动冷却期提示：主按钮写着「准备中 · N 秒」时，独占一行说明为什么点不动 -->
+                    <TextBlock Text="{Binding InitializingText}" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}" Margin="0,16,0,0"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsInitializing}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <!-- 状态提示：最近一次操作结果/失败原因。空的时候整行不占位，否则卡片下半截留白过多 -->
+                    <TextBlock Text="{Binding StatusText}" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               Foreground="{DynamicResource TextDimBrush}"
+                               Visibility="{Binding StatusText, Converter={StaticResource EmptyToCollapsed}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- ================= 当前前台进程 ================= -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="当前前台进程" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding ForegroundName}" FontSize="20" FontWeight="SemiBold"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ForegroundPath}" Style="{StaticResource MonoText}" Margin="0,8,0,0" />
+                    <TextBlock Text="{Binding ForegroundActions}" Margin="0,12,0,0" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ForegroundNote}" Style="{StaticResource DimText}" />
+                </StackPanel>
+            </Border>
+
+            <!-- ================= 被调整的进程（表格） ================= -->
+            <Border Style="{StaticResource CardFlat}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="被调整的进程" Style="{StaticResource SectionTitle}"
+                                   VerticalAlignment="Center" />
+                        <CheckBox Grid.Column="1" Content="显示跳过的项" IsChecked="{Binding ShowSkipped}"
+                                  Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,0,0,10" />
+                    </Grid>
+
+                    <DataGrid ItemsSource="{Binding RowsView}" Height="300" MinHeight="180"
+                              EnableRowVirtualization="True" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="时间" Binding="{Binding TimeText}" Width="72" />
+                            <DataGridTextColumn Header="进程" Binding="{Binding Name}" Width="150" />
+                            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="60" />
+                            <DataGridTextColumn Header="字段" Binding="{Binding Field}" Width="138" />
+                            <DataGridTextColumn Header="原始值" Binding="{Binding Before}" Width="126" />
+                            <DataGridTextColumn Header="当前值" Binding="{Binding After}" Width="158" />
+
+                            <!-- 状态列：彩色圆点 + 文字（绿=已应用 / 灰=跳过 / 黄=警告） -->
+                            <DataGridTemplateColumn Header="状态" Width="132">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                     Fill="{Binding Status, Converter={StaticResource StatusDot}}" />
+                                            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="说明" Binding="{Binding Detail}" Width="*" MinWidth="140" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="已压制 / 已提升 = 写入并读回确认；已是目标值 = 本来就是这个值；跳过 = 按策略没动它（原因见说明列）。最多保留 500 行。"
+                               Style="{StaticResource DimText}" />
+
+                    <!-- 恢复与暂停：这是把改动收回来的唯一入口，放在表格下方而不是藏进滚动区 -->
+                    <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,16,0,14" />
+                    <WrapPanel>
+                        <Button Content="立即恢复全部" Style="{StaticResource DangerButton}"
+                                Command="{Binding RestoreAllCommand}" />
+                        <Button Content="暂停 30 分钟" Style="{StaticResource GhostButton}"
+                                Command="{Binding Pause30Command}" />
+                        <Button Content="恢复运行" Style="{StaticResource GhostButton}"
+                                Command="{Binding ResumeCommand}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= 恢复结果横幅（有内容才出现）：放到页面最下面，不再压在主开关下 ================= -->
+            <Border Style="{StaticResource Card}" Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
+                    Visibility="{Binding RecoveryBanner, Converter={StaticResource EmptyToCollapsed}}">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding RecoveryBanner}" FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}"
+                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

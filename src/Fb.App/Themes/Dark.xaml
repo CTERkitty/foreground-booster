@@ -1,0 +1,178 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ============================================================
+         T8 深色色板（原 App.xaml L19–L50 的 20 个颜色类资源，值逐字未改）。
+         键的角色说明见 Light.xaml 顶部注释 —— 两套字典的键集合必须完全一致，
+         新增键必须在两边同步添加，否则运行时切换主题会遇到缺键回退。
+
+         这个文件只放"颜色"。字体（UiFont / MonoFont）与所有 Style 留在 App.xaml，
+         因为它们不随主题变化，放进来反而会让切换主题时无谓地重建样式。
+         ============================================================ -->
+
+    <!-- 窗口底色：#1C1C1E + 极轻纵向渐变 -->
+    <LinearGradientBrush x:Key="WindowBrush" StartPoint="0,0" EndPoint="0.2,1">
+        <GradientStop Color="#212126" Offset="0" />
+        <GradientStop Color="#1C1C1E" Offset="0.55" />
+        <GradientStop Color="#17171A" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="WindowFlatBrush" Color="#1C1C1E" />
+
+    <!-- 窗口底部渐变遮罩（MainWindow.xaml 的 Border，高 138）。
+         它的语义是「把滚动内容淡出到窗口底色」，不是「往内容上压一层深色」——
+         所以四个色标都取同一个基准色、只阶梯式抬 alpha。
+         深色基准色 #0A0B0D、末端 #07080A：值与 T8 之前写死在 MainWindow.xaml 里的字面量
+         逐字相同，深色观感零回归。
+         浅色那边必须换成浅色基准色，否则就是一条黑带（见 Light.xaml 同键注释）。 -->
+    <LinearGradientBrush x:Key="ScrimBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#000A0B0D" Offset="0" />
+        <GradientStop Color="#8C0A0B0D" Offset="0.42" />
+        <GradientStop Color="#E60A0B0D" Offset="0.78" />
+        <GradientStop Color="#FF07080A" Offset="1" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="CardBrush" Color="#2B2D30" />
+    <SolidColorBrush x:Key="CardAltBrush" Color="#33363B" />
+    <SolidColorBrush x:Key="CardHoverBrush" Color="#32353A" />
+    <SolidColorBrush x:Key="DockBrush" Color="#E62B2D30" />
+    <SolidColorBrush x:Key="BorderBrush2" Color="#3C4046" />
+    <SolidColorBrush x:Key="HairlineBrush" Color="#33363B" />
+    <SolidColorBrush x:Key="TextBrush" Color="#E8EAED" />
+    <SolidColorBrush x:Key="TextDimBrush" Color="#9AA0A6" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#4C8DFF" />
+    <SolidColorBrush x:Key="AccentDarkBrush" Color="#2F5FB8" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#E5484D" />
+    <SolidColorBrush x:Key="WarnBrush" Color="#F5A623" />
+    <SolidColorBrush x:Key="OkBrush" Color="#3DD68C" />
+    <SolidColorBrush x:Key="ChipBrush" Color="#3A3D44" />
+    <SolidColorBrush x:Key="ChipHoverBrush" Color="#454952" />
+    <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#4A4D55" />
+    <SolidColorBrush x:Key="FieldBrush" Color="#26282C" />
+
+    <!-- 分段控件的悬停底。深色原值与 CardAltBrush(#33363B) 相同 —— 分段轨本身就是 CardAltBrush，
+         所以深色下这一档其实看不出 hover（既有观感，T8 原样保留，不去动它）。 -->
+    <SolidColorBrush x:Key="SegmentHoverBrush" Color="#33363B" />
+
+    <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#4C8DFF" Offset="0" />
+        <GradientStop Color="#2F5FB8" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- ============================================================
+         以下 18 个键是 T8 为"原 App.xaml 内联硬编码颜色"补的角色键。
+         深色值 = 改前逐处写死的那个字面量，所以深色观感零回归。
+         ============================================================ -->
+
+    <!-- 控件描边：按钮 / 胶囊 / CheckBox 方框 / RadioButton 圆环 / TextBox 悬停 / 滚动条滑块 -->
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#4A4D55" />
+    <!-- 输入控件（TextBox / ListBox / ComboBox）的描边。
+         深色下与 BorderBrush2 同值 —— 深色的 FieldBrush(#26282C) 与 CardBrush(#2B2D30)
+         本身就有底色差，边框不需要靠加深来表达，保持原观感。 -->
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#3C4046" />
+    <!-- 悬停 / 按下的叠加层：深色下是"加白提亮"，浅色下必须反过来"加黑压暗" -->
+    <SolidColorBrush x:Key="HoverOverlayBrush" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="PressOverlayBrush" Color="#33FFFFFF" />
+    <!-- ComboBox 下拉面板 -->
+    <SolidColorBrush x:Key="PopupBrush" Color="#2E3034" />
+    <!-- ListBoxItem 悬停 -->
+    <SolidColorBrush x:Key="ListHoverBrush" Color="#35383D" />
+    <!-- Button 按下态底色 -->
+    <SolidColorBrush x:Key="ButtonPressedBrush" Color="#4F535B" />
+    <!-- 禁用态文字 -->
+    <SolidColorBrush x:Key="TextDisabledBrush" Color="#5A5F66" />
+    <!-- ProgressBar 空轨 -->
+    <SolidColorBrush x:Key="TrackBrush" Color="#2A2D31" />
+    <!-- ToolTip 气泡底（F2 = 95% 不透明） -->
+    <SolidColorBrush x:Key="TooltipBrush" Color="#F22B2D30" />
+    <!-- 主开关胶囊的文字（关闭态，压在 ChipBrush 上） -->
+    <SolidColorBrush x:Key="CapsuleTextBrush" Color="#C8CCD2" />
+    <!-- 主开关胶囊滑块的关闭态灰度遮罩 -->
+    <SolidColorBrush x:Key="KnobGrayBrush" Color="#8E8E93" />
+    <!-- 黄色提示横幅（设置页"安装位置含中文" / 主窗恢复横幅） -->
+    <SolidColorBrush x:Key="WarnBannerBrush" Color="#2E2A22" />
+    <SolidColorBrush x:Key="WarnBannerBorderBrush" Color="#5C4A22" />
+    <!-- 占位页里的内嵌深色面板 -->
+    <SolidColorBrush x:Key="PanelTileBrush" Color="#26282C" />
+    <!-- 实心强调 / 语义底色之上的文字：两套主题都给白，所以强调色在浅色下也必须够深 -->
+    <SolidColorBrush x:Key="OnAccentTextBrush" Color="#FFFFFF" />
+    <!-- 强调 / 语义按钮的描边 -->
+    <SolidColorBrush x:Key="AccentBorderBrush" Color="#6FA6FF" />
+    <SolidColorBrush x:Key="DangerBorderBrush" Color="#FF6B6F" />
+    <!-- Slider 滑块填充（带 AccentBrush 描边） -->
+    <SolidColorBrush x:Key="ThumbBrush" Color="#FFFFFF" />
+
+    <!-- 选中段 / 选中列表项 / 选中下拉项的文字。
+         深色下压在深灰底上是白字，浅色下压在浅灰底上必须换成深字 —— 不能两套都写白。 -->
+    <SolidColorBrush x:Key="SegmentSelectedTextBrush" Color="#FFFFFF" />
+    <!-- 滚动条滑块（深色下与 ControlBorderBrush 同值，浅色下取值不同，故独立成键） -->
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4A4D55" />
+    <!-- 主开关胶囊选中态的描边（比 PrimaryButton 的 AccentBorderBrush 更亮一档） -->
+    <SolidColorBrush x:Key="CapsuleAccentBorderBrush" Color="#7FB0FF" />
+
+    <!-- ============================================================
+         以下 15 个键是 T9 新增：把原先散落在 App.xaml / C# 里的、按深底调的
+         视觉量（6 处投影、Dock 辉光/透镜/悬停/描边/焦点环、状态点三色）改成
+         "跟主题走"的角色键。深色取值一律 = 改前那个字面量，深色观感零回归。
+         连同文件上方的 ScrimBrush，T9 共新增 16 个键（两套字典同增同减）。
+         ============================================================ -->
+
+    <!-- ── 投影：浅底反射率高，同样的黑影在浅色下视觉权重远大于深色，
+              所以 Light.xaml 里这 6 处的不透明度整体降到深色的 30%～45%。
+              用整支 DropShadowEffect 作为资源（而不是只抽 Opacity 数值）：
+              DropShadowEffect 是 Freezable，可被 DynamicResource 整体替换，
+              换主题时元素直接拿到新实例，不需要任何 C# 侧订阅或重建。 ── -->
+
+    <!-- Card 样式的卡片投影 -->
+    <DropShadowEffect x:Key="ShadowCardEffect" Color="#000000" BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.28" />
+    <!-- 主开关胶囊（CapsuleToggle）的投影 -->
+    <DropShadowEffect x:Key="ShadowCapsuleEffect" Color="#000000" BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.35" />
+    <!-- 胶囊里滑块的投影 -->
+    <DropShadowEffect x:Key="ShadowKnobEffect" Color="#000000" BlurRadius="9" ShadowDepth="2" Direction="270" Opacity="0.32" />
+    <!-- 主开关开启时压在胶囊下的强调辉光 -->
+    <DropShadowEffect x:Key="ShadowAccentGlowEffect" Color="#4C8DFF" BlurRadius="38" ShadowDepth="0" Opacity="0.7" />
+    <!-- ComboBox 下拉面板投影 -->
+    <DropShadowEffect x:Key="ShadowPopupEffect" Color="#000000" BlurRadius="24" ShadowDepth="6" Direction="270" Opacity="0.5" />
+    <!-- Slider 滑块投影 -->
+    <DropShadowEffect x:Key="ShadowThumbEffect" Color="#000000" BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.4" />
+
+    <!-- ── Dock 的四处"纯白"视觉 ──
+         深色下它们是"加白提亮"，浅色下必须换成深色系，否则等于不存在。
+         深色取值全部还原成 T8 之前的有效效果（逐字对照 FloatingDock.cs /
+         FloatingDockItemVisual.cs 改动前的字面量）：
+           辉光  = 纯白三色标、alpha 阶梯 255/120/0（= 原 BuildGlowBrush 的 0.0/0.45/1.0）；
+           透镜  = 15% 白（0.15*255 ≈ 38 = 0x26），= 原 LensAlpha 常量；
+           悬停  = 8% 白（0.08*255 ≈ 20 = 0x14），= 原 DockGeometry.HoverAlpha 常量；
+           焦点环= 10% 白（26/255），= 原 FloatingDockItemVisual 的字面量 26。
+         所以深色下这四个键与改前像素等价，深色观感零回归。 ── -->
+
+    <RadialGradientBrush x:Key="DockGlowBrush" GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Color="#FFFFFFFF" Offset="0" />
+        <GradientStop Color="#78FFFFFF" Offset="0.45" />
+        <GradientStop Color="#00FFFFFF" Offset="1" />
+    </RadialGradientBrush>
+    <SolidColorBrush x:Key="DockLensFillBrush" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="DockHoverFillBrush" Color="#14FFFFFF" />
+
+    <!-- 透镜描边：深色下全透明（= 不描边，与改前"只画填充"等价）。浅色下靠它勾出选中胶囊边界。 -->
+    <SolidColorBrush x:Key="DockLensStrokeBrush" Color="#00FFFFFF" />
+
+    <!-- 键盘焦点环。深色下 10% 白实心填充 —— on 条体 #2B2D30 的对比度只有约 1.4，
+         是 T8 之前就存在的弱点；T9 遵守"深色保持现状"未动它，只在浅色下换成达标的不透明强调色。
+         浅色那边改用「透明填充 + 2 DIP 强调色描边」的环，而不是实心块：焦点环在视觉树里位于
+         按钮之上（_outsideMotion.Children 里排在按钮之后），实心不透明块会把图标与文字整个盖住。
+         深色这边描边画刷全透明，渲染结果与改前的实心 10% 白填充**逐像素等价**（深色零回归）。 -->
+    <SolidColorBrush x:Key="DockFocusRingFillBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="DockFocusRingStrokeBrush" Color="#00FFFFFF" />
+
+    <!-- ── 表格「状态」列圆点三色（Converters.StatusDotBrushConverter）──
+         深色值 = 原先写死在 Converters.cs 里的三个字面量，深色零回归。
+         放到字典里的原因：转换器是**静态只读字段**，一旦 Freeze 就把颜色钉死，
+         运行时换主题不会重新求值（T8 报告 §6.5 把它列为未验证项，实际是既有缺陷）。
+         抽成资源后转换器改为按 Application.Current.Resources 每次查表，
+         主题一变就跟着变。浅色那边必须换深色系 —— 这三个值在浅色卡片 #FFFFFF 上
+         只有 1.88 / 2.03 / 2.64，全部低于 WCAG 1.4.11 的 3:1（见 Light.xaml 同键）。 -->
+    <SolidColorBrush x:Key="StatusDotSkippedBrush" Color="#9AA0A6" />
+    <SolidColorBrush x:Key="StatusDotWarnBrush" Color="#F5A623" />
+    <SolidColorBrush x:Key="StatusDotOkBrush" Color="#3DD68C" />
+
+</ResourceDictionary>

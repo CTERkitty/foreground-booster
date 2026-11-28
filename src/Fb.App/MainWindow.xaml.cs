@@ -1,0 +1,361 @@
+using System;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Fb.App.Controls;
+using Fb.App.Services;
+
+namespace Fb.App;
+
+/// <summary>
+/// 主窗口壳：自绘标题栏 + 页面宿主 + 底部悬浮 Dock。
+/// 页面切换只用本地依赖属性 PageIndex，不动 MainViewModel（业务层不感知 UI 结构）。
+/// </summary>
+public partial class MainWindow : Window
+{
+    public static readonly DependencyProperty PageIndexProperty = DependencyProperty.Register(
+        nameof(PageIndex), typeof(int), typeof(MainWindow), new PropertyMetadata(0));
+
+    /// <summary>当前页索引：0 主控制 / 1 内存清理 / 2 CPU 拓扑 / 3 电源（占位） / 4 设置。</summary>
+    public int PageIndex
+    {
+        get => (int)GetValue(PageIndexProperty);
+        set => SetValue(PageIndexProperty, value);
+    }
+
+    /// <summary>最大化前的窗口矩形，用于还原（自绘标题栏不走 WindowState.Maximized，避免无边框窗口溢出屏幕）。</summary>
+    private Rect? _restoreRect;
+
+    /// <summary>防止 Dock 勾选与 SetPage 互相递归。</summary>
+    private bool _syncingNav;
+
+    /// <summary>当前显示器工作区（DIP，已按 DPI 比例从物理像素换算）。</summary>
+    private Rect _dipWork = new Rect(0, 0, 1200, 800);
+
+    /// <summary>当前显示器 DPI 比例（1.0 = 100%）。</summary>
+    private double _dpiScale = 1.0;
+
+    /// <summary>页面切换时横向滑动的幅度（占内容区宽度的比例）。</summary>
+    private const double PageSlideRatio = 0.16;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        BuildDock();
+        SetPage(ReadStartPage());
+
+        Loaded += (_, _) =>
+        {
+            WindowShape.Apply(this, WindowCornerRadiusDip);
+            // 首次布局完成后 ActualWidth/Height 才有值，这之前算不出裁剪几何。
+            UpdateShellClip();
+        };
+
+        // 外框圆角跟页面里的卡片走（App.xaml 的 Card 样式是 20）。系统默认那个半径既小又改不了。
+        SizeChanged += (_, _) => WindowShape.Apply(this, WindowCornerRadiusDip);
+
+        // 圆角裁剪要跟着壳的尺寸重算：窗口缩放时只有 ShellRoot 的 ActualWidth/Height 是对的。
+        ShellRoot.SizeChanged += (_, _) => UpdateShellClip();
+        StateChanged += (_, _) =>
+        {
+            // 分层窗口的圆角是 ShellRoot 这层 Border 画的：最大化时归零，否则四角会透出桌面。
+            ShellRoot.CornerRadius = WindowState == WindowState.Maximized
+                ? new CornerRadius(0)
+                : new CornerRadius(WindowCornerRadiusDip);
+            WindowShape.Apply(this, WindowCornerRadiusDip);
+            // 半径变了但尺寸往往没变（不会触发 SizeChanged），这里必须重算，
+            // 否则最大化后仍按 20 的旧几何裁剪、还原后又剩下不裁的直角。
+            UpdateShellClip();
+        };
+    }
+
+    /// <summary>
+    /// 建 Dock：五项（标签 + 图标模板）与「选中项变化 → 切页面」的接线。
+    /// 图标模板来自 MainWindow.xaml 的资源（DockIcon0..4）；模板每 LoadContent 一次得到一份独立实例。
+    /// </summary>
+    private void BuildDock()
+    {
+        Dock.Items.Clear();
+        AddDockItem("主控制", "DockIcon0");
+        AddDockItem("内存清理", "DockIcon1");
+        AddDockItem("CPU 拓扑", "DockIcon2");
+        AddDockItem("电源", "DockIcon3");
+        AddDockItem("设置", "DockIcon4");
+
+        Dock.Build();
+        // 先定位选中项再订阅事件，避免这里触发一次 SetPage 递归。
+        Dock.SelectedIndex = PageIndex;
+        Dock.SelectedIndexChanged += (_, index) =>
+        {
+            if (_syncingNav) return;
+            SetPage(index);
+        };
+    }
+
+    private void AddDockItem(string label, string iconKey) =>
+        Dock.Items.Add(new FloatingDockItem
+        {
+            Label = label,
+            IconTemplate = (DataTemplate)FindResource(iconKey),
+        });
+
+
+    /// <summary>与 <c>App.xaml</c> 里 <c>Card</c> 样式的 CornerRadius 保持一致；改一处要改两处。</summary>
+    private const double WindowCornerRadiusDip = 20;
+
+    /// <summary>
+    /// 给 <c>ShellRoot</c> 挂上按圆角的裁剪几何。
+    ///
+    /// <c>Border.ClipToBounds</c> 只做 bounding box 的矩形裁剪，不认 <c>CornerRadius</c>：
+    /// 顶部圆角之所以看起来正常，是因为标题栏那层 <c>Grid</c> 没有背景，露出来的是 ShellRoot
+    /// 自己按圆角绘制的 Background；而底部渐变遮罩（最末色标 <c>#FF07080A</c> 完全不透明）
+    /// 铺满整宽并贴到窗口底边，把底下两角的直角区域重新填成了不透明像素。
+    /// 所以整棵子树必须由一层显式的 <see cref="RectangleGeometry"/> 裁掉。
+    /// </summary>
+    private void UpdateShellClip()
+    {
+        var w = ShellRoot.ActualWidth;
+        var h = ShellRoot.ActualHeight;
+        if (w <= 0 || h <= 0)
+        {
+            // 尚未布局：不裁，让 Border 自己按圆角画（首帧不会出现直角闪烁）。
+            ShellRoot.Clip = null;
+            return;
+        }
+
+        var r = ShellRoot.CornerRadius.TopLeft;
+        if (r <= 0)
+        {
+            // 最大化时 CornerRadius 被归零，此时不能裁，否则四角会缺一块。
+            ShellRoot.Clip = null;
+            return;
+        }
+
+        // 半径超过短边一半时几何会自交，夹到一半（MinWidth=980 下实际不会触发，仅作保护）。
+        r = Math.Min(r, Math.Min(w, h) / 2);
+        ShellRoot.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+    }
+
+    /// <summary>窗口初次显示前按真实工作区（换算成 DIP）定尺寸：某些非标 DPI 环境下
+    /// SystemParameters.WorkArea 给的是物理像素，直接用会把窗口撑到屏幕外。</summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+
+        MeasureDesktop();
+        var w = Math.Min(1240, Math.Max(760, _dipWork.Width - 90));
+        var h = Math.Min(960, Math.Max(540, _dipWork.Height - 130));
+        Width = w;
+        Height = h;
+        Left = _dipWork.Left + Math.Max(0, (_dipWork.Width - w) / 2);
+        Top = _dipWork.Top + Math.Max(0, (_dipWork.Height - h) / 2);
+    }
+
+    /// <summary>把当前显示器工作区从物理像素换算成 WPF 的 DIP，存进 _dipWork。</summary>
+    private void MeasureDesktop()
+    {
+        try
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            _dpiScale = dpi.DpiScaleX > 0.1 ? dpi.DpiScaleX : 1.0;
+
+            var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            var screen = System.Windows.Forms.Screen.FromHandle(handle);
+            if (screen is null)
+            {
+                _dipWork = SystemParameters.WorkArea;
+            }
+            else
+            {
+                var wa = screen.WorkingArea;
+                _dipWork = new Rect(wa.Left / _dpiScale, wa.Top / _dpiScale, wa.Width / _dpiScale, wa.Height / _dpiScale);
+            }
+        }
+        catch
+        {
+            _dipWork = SystemParameters.WorkArea;
+        }
+
+        if (_dipWork.Width < 200 || _dipWork.Height < 200)
+        {
+            _dipWork = SystemParameters.WorkArea;
+        }
+    }
+
+    /// <summary>环境变量 FB_UI_START_TAB / FB_UI_START_PAGE = 0..4，便于截图脚本直接落到指定页；非法值回落到 0。</summary>
+    private static int ReadStartPage()
+    {
+        var raw = Environment.GetEnvironmentVariable("FB_UI_START_TAB")
+                  ?? Environment.GetEnvironmentVariable("FB_UI_START_PAGE");
+        return int.TryParse(raw, out var page) && page >= 0 && page <= 4 ? page : 0;
+    }
+
+    private void SetPage(int page)
+    {
+        if (page < 0 || page > 4) page = 0;
+
+        var previous = PageIndex;
+        PageIndex = page;
+
+        // Dock 自己管透镜动画；这里只把选中项同步过去。
+        // _syncingNav 挡住「选中项变化 → SetPage → 又改选中项」的递归（事件是同步派发的）。
+        _syncingNav = true;
+        try
+        {
+            if (Dock.SelectedIndex != page)
+            {
+                Dock.SelectedIndex = page;
+            }
+        }
+        finally
+        {
+            _syncingNav = false;
+        }
+
+        SlidePage(previous, page);
+    }
+
+    /// <summary>
+    /// 页面切换：旧页朝反方向滑出并淡出，新页从侧边滑入（FlClash / iOS 那种分页滑动，不是淡入淡出）。
+    /// 幅度取内容区宽度的 16%，滑动与淡出同时进行。只动 Opacity 与 RenderTransform，不碰布局。
+    /// </summary>
+    private void SlidePage(int from, int to)
+    {
+        if (PageHost.Content is not Panel panel || panel.Children.Count < 5)
+        {
+            ShowOnlyPage(to);
+            return;
+        }
+
+        if (!IsLoaded || from == to)
+        {
+            ShowOnlyPage(to);
+            return;
+        }
+
+        var direction = to > from ? 1 : -1;
+        var width = PageHost.ActualWidth > 1 ? PageHost.ActualWidth : 800;
+        var travel = width * PageSlideRatio;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        var oldView = (UIElement)panel.Children[from];
+        var newView = (UIElement)panel.Children[to];
+
+        // 新页：从侧面滑到原位
+        var newShift = ShiftOf(newView);
+        newView.Visibility = Visibility.Visible;
+        newShift.BeginAnimation(TranslateTransform.XProperty, null);
+        newShift.X = direction * travel;
+        newView.BeginAnimation(OpacityProperty, null);
+        newView.Opacity = 0.15;
+        newShift.BeginAnimation(
+            TranslateTransform.XProperty,
+            new DoubleAnimation(direction * travel, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = ease });
+        newView.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(0.15, 1, TimeSpan.FromMilliseconds(200)));
+
+        // 旧页：往反方向滑出后隐藏
+        var oldShift = ShiftOf(oldView);
+        oldShift.BeginAnimation(TranslateTransform.XProperty, null);
+        oldShift.X = 0;
+        oldView.BeginAnimation(OpacityProperty, null);
+        oldView.Opacity = 1;
+        oldShift.BeginAnimation(
+            TranslateTransform.XProperty,
+            new DoubleAnimation(0, -direction * travel * 0.5, TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
+
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease };
+        fade.Completed += (_, _) =>
+        {
+            oldView.Visibility = Visibility.Collapsed;
+            oldView.BeginAnimation(OpacityProperty, null);
+            oldView.Opacity = 1;
+            oldShift.BeginAnimation(TranslateTransform.XProperty, null);
+            oldShift.X = 0;
+        };
+        oldView.BeginAnimation(OpacityProperty, fade);
+    }
+
+    /// <summary>不做动画时（首次布局 / 同页）直接把目标页摆出来，其余收掉。</summary>
+    private void ShowOnlyPage(int page)
+    {
+        if (PageHost.Content is not Panel panel)
+        {
+            return;
+        }
+
+        for (var i = 0; i < panel.Children.Count; i++)
+        {
+            if (panel.Children[i] is not UIElement view)
+            {
+                continue;
+            }
+
+            view.BeginAnimation(OpacityProperty, null);
+            view.Opacity = 1;
+            var shift = ShiftOf(view);
+            shift.BeginAnimation(TranslateTransform.XProperty, null);
+            shift.X = 0;
+            view.Visibility = i == page ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>页面视图的水平位移变换（每页一份，只建一次）。</summary>
+    private static TranslateTransform ShiftOf(UIElement view)
+    {
+        if (view.RenderTransform is TranslateTransform existing)
+        {
+            return existing;
+        }
+
+        var shift = new TranslateTransform();
+        view.RenderTransform = shift;
+        return shift;
+    }
+
+    // ---- 自绘 mac 三点：红=关闭（最小化到托盘）、黄=最小化、绿=最大化/还原 ----
+
+    private void OnCloseDot(object sender, System.Windows.Input.MouseButtonEventArgs e) => Close();
+
+    private void OnMinimizeDot(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        => WindowState = WindowState.Minimized;
+
+    private void OnMaximizeDot(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_restoreRect is { } restore)
+        {
+            Left = restore.Left;
+            Top = restore.Top;
+            Width = restore.Width;
+            Height = restore.Height;
+            _restoreRect = null;
+        }
+        else
+        {
+            _restoreRect = new Rect(Left, Top, Width, Height);
+            var work = _dipWork.Width > 200 ? _dipWork : SystemParameters.WorkArea;
+            Left = work.Left;
+            Top = work.Top;
+            Width = work.Width;
+            Height = work.Height;
+        }
+    }
+
+    /// <summary>用户点 X 时只隐藏窗口（托盘常驻、引擎继续跑）；真正退出走 App.ExitAndRestoreAsync。</summary>
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (Application.Current is App app && !app.RealExit)
+        {
+            e.Cancel = true;
+            Hide();
+            app.Tray?.ShowMinimizeHint();
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+}

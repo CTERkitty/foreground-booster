@@ -1,0 +1,189 @@
+<Window x:Class="Fb.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Fb.App.Views"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:controls="clr-namespace:Fb.App.Controls"
+        Title="前台增效器"
+        Height="900" Width="1180" MinHeight="660" MinWidth="980"
+        AllowsTransparency="True"
+        Background="Transparent"
+        FontFamily="{StaticResource UiFont}"
+        WindowStartupLocation="Manual"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+    <!-- 自绘标题栏：WindowStyle=None 后用 WindowChrome 提供拖动/缩放热区（WPF 内建，无第三方）。 -->
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="46" ResizeBorderThickness="6" CornerRadius="16"
+                            GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <!-- Dock 五项图标：模板每 LoadContent 一次得到一份独立实例（FloatingDock 会把每一项渲染成
+         「透镜外」与「透镜内」两份，所以要能重复实例化）。颜色跟随所在 RadioButton 的 Foreground。 -->
+    <Window.Resources>
+        <DataTemplate x:Key="DockIcon0">
+            <Viewbox Width="22" Height="22">
+                <!-- FlClash 的 dashboard（控制台）图标：四个圆角方块 -->
+                <Grid Width="24" Height="24">
+                    <Rectangle Width="7" Height="8" RadiusX="2" RadiusY="2"
+                               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="3.5,3.5,0,0"
+                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                    <Rectangle Width="7" Height="6" RadiusX="2" RadiusY="2"
+                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3.5,3.5,0"
+                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                    <Rectangle Width="7" Height="6" RadiusX="2" RadiusY="2"
+                               HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="3.5,0,0,3.5"
+                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                    <Rectangle Width="7" Height="8" RadiusX="2" RadiusY="2"
+                               HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3.5,3.5"
+                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                </Grid>
+            </Viewbox>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DockIcon1">
+            <Viewbox Width="22" Height="22">
+                <Grid Width="24" Height="24">
+                    <Rectangle Width="18" Height="12.6" RadiusX="2.8" RadiusY="2.8"
+                               VerticalAlignment="Top" Margin="0,5.7,0,0" StrokeThickness="1.9"
+                               Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                    <Rectangle Width="3.4" Height="3.4" RadiusX="0.9" RadiusY="0.9"
+                               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5.6,10.3,0,0"
+                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                    <Rectangle Width="3.4" Height="3.4" RadiusX="0.9" RadiusY="0.9"
+                               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10.3,10.3,0,0"
+                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                    <Rectangle Width="3.4" Height="3.4" RadiusX="0.9" RadiusY="0.9"
+                               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="15,10.3,0,0"
+                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                </Grid>
+            </Viewbox>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DockIcon2">
+            <Viewbox Width="22" Height="22">
+                <Grid Width="24" Height="24">
+                    <Rectangle Width="13.6" Height="13.6" RadiusX="2.4" RadiusY="2.4" StrokeThickness="1.9"
+                               Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                    <Rectangle Width="5.2" Height="5.2" RadiusX="1.2" RadiusY="1.2" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                    <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Data="M8.6 2.2 V5.2 M12 2.2 V5.2 M15.4 2.2 V5.2 M8.6 18.8 V21.8 M12 18.8 V21.8 M15.4 18.8 V21.8 M2.2 8.6 H5.2 M2.2 12 H5.2 M2.2 15.4 H5.2 M18.8 8.6 H21.8 M18.8 12 H21.8 M18.8 15.4 H21.8" />
+                </Grid>
+            </Viewbox>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DockIcon3">
+            <Viewbox Width="22" Height="22">
+                <Grid Width="24" Height="24">
+                    <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                          Data="M13.6 1.8 L5 13.6 H10.9 L9.4 22.2 L19.4 9.8 H13.1 Z" />
+                </Grid>
+            </Viewbox>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DockIcon4">
+            <Viewbox Width="22" Height="22">
+                <Grid Width="24" Height="24">
+                    <Path StrokeThickness="1.9" StrokeLineJoin="Round" Fill="Transparent" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                          Data="M10.39 2.84 L13.61 2.84 L13.13 5.60 L15.73 6.68 L17.33 4.38 L19.62 6.67 L17.32 8.27 L18.40 10.87 L21.16 10.39 L21.16 13.61 L18.40 13.13 L17.32 15.73 L19.62 17.33 L17.33 19.62 L15.73 17.32 L13.13 18.40 L13.61 21.16 L10.39 21.16 L10.87 18.40 L8.27 17.32 L6.67 19.62 L4.38 17.33 L6.68 15.73 L5.60 13.13 L2.84 13.61 L2.84 10.39 L5.60 10.87 L6.68 8.27 L4.38 6.67 L6.67 4.38 L8.27 6.68 L10.87 5.60 Z" />
+                    <Ellipse Width="5.4" Height="5.4" StrokeThickness="1.9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                </Grid>
+            </Viewbox>
+        </DataTemplate>
+    </Window.Resources>
+
+    <!-- 分层窗口（AllowsTransparency）下这层 Border 就是窗口的可见外形：
+         圆角由 WPF 按 per-pixel alpha 抗锯齿绘制，比 SetWindowRgn 的 1 位区域裁剪平滑。
+         最大化时由代码把 CornerRadius 归零（否则四角会留出桌面）。 -->
+    <Border x:Name="ShellRoot" CornerRadius="20" Background="{DynamicResource WindowBrush}" ClipToBounds="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="46" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ============ 顶部标题条：标题在左、按钮在右 ============
+             两边都用 28：五个页面的 ScrollViewer 用 VerticalScrollBarVisibility="Hidden"
+             （可滚但不出滚动条），内容区不吃滚动条宽度，所以按钮与卡片右缘严格对齐。
+             顶部留 8：窗口顶端有一圈系统边框算在客户区之外，不留白的话按钮会显得贴顶。 -->
+        <Grid Grid.Row="0" Margin="28,8,28,0">
+            <!-- 标题：与三个按钮同一水平中线，字号对齐按钮，略加粗 -->
+            <TextBlock Text="前台增效器" FontSize="13.5" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextDimBrush}"
+                       HorizontalAlignment="Left" VerticalAlignment="Center" TextWrapping="NoWrap" />
+
+            <!-- 三个窗口按钮：最小化 → 最大化 → 关闭，红色关闭在最外侧（最右） -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <!-- 最小化 -->
+                <Border Width="28" Height="28" Background="Transparent" Cursor="Hand" Margin="0,0,3,0"
+                        ToolTip="最小化窗口" ToolTipService.InitialShowDelay="2000"
+                        MouseLeftButtonUp="OnMinimizeDot">
+                    <Grid>
+                        <Ellipse Width="19" Height="19" Fill="#FEBC2E" />
+                    </Grid>
+                </Border>
+                <!-- 最大化 / 还原 -->
+                <Border Width="28" Height="28" Background="Transparent" Cursor="Hand" Margin="0,0,3,0"
+                        ToolTip="最大化 / 还原" ToolTipService.InitialShowDelay="2000"
+                        MouseLeftButtonUp="OnMaximizeDot">
+                    <Grid>
+                        <Ellipse Width="19" Height="19" Fill="#28C840" />
+                    </Grid>
+                </Border>
+                <!-- 关闭（最外侧） -->
+                <Border Width="28" Height="28" Background="Transparent" Cursor="Hand"
+                        ToolTip="关闭窗口（最小化到托盘）" ToolTipService.InitialShowDelay="2000"
+                        MouseLeftButtonUp="OnCloseDot">
+                    <Grid>
+                        <Ellipse Width="19" Height="19" Fill="#FF5F57" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <!-- ============ 内容宿主：5 个页面靠 PageIndex 切换，顶部不再有 TabControl ============ -->
+        <ContentControl x:Name="PageHost" Grid.Row="1" Focusable="False">
+            <Grid>
+                <views:MainView DataContext="{Binding}"
+                                Visibility="Collapsed" />
+
+                <views:MemoryPanelView DataContext="{Binding Memory}"
+                                       Visibility="Collapsed" />
+
+                <views:CpuPanelView DataContext="{Binding Cpu}"
+                                    Visibility="Collapsed" />
+
+                <views:PowerPlaceholderView DataContext="{Binding}"
+                                            Visibility="Collapsed" />
+
+                <views:SettingsView DataContext="{Binding Settings}"
+                                    Visibility="Collapsed" />
+            </Grid>
+        </ContentControl>
+
+        <!-- ============ 底部渐变遮罩：软化内容滚动被窗口底边切断的生硬感，层级低于 Dock ============
+             T9：四个色标抽到主题字典的 ScrimBrush —— 遮罩的语义是「向窗口底色渐隐」而不是
+             「往内容上压一层深色」，所以基准色必须跟着主题走。深色基准 #0A0B0D（= 改前的字面量，
+             深色零回归），浅色基准 #EFEFF3（= WindowBrush 末色标，遮罩底端与窗口底无缝）。
+             用 DynamicResource：换主题时整支渐变被替换，不需要重建这个 Border。 -->
+        <Border Grid.Row="1" VerticalAlignment="Bottom" Height="138" Panel.ZIndex="15" IsHitTestVisible="False"
+                Background="{DynamicResource ScrimBrush}">
+        </Border>
+
+        <!-- ============ 悬浮 Dock：整份迁移自 FlClash（prism_ui / lib/navigation_dock.dart） ============
+             行为规格见 docs/DOCK-MIGRATION-SPEC.md，实现见 src/Fb.App/Controls/FloatingDock.cs。
+             尺寸：条高 68；外层高 84 = 上方 8（阴影与透镜抬升余量）+ 68 + 下方 8；
+             外层再 Margin 20，使条底仍距窗口底 28 DIP（与迁移前的观感一致）。
+             刻意不做圆角裁剪：FlClash 的透镜在按下时会「长大」并溢到条的上下边界之外
+             （_lensGrowth = 8，lift 到 1 时四边各长 8），裁掉就变成「框死在条里」。 ============ -->
+        <controls:FloatingDock x:Name="Dock" Grid.Row="1" Width="434" Height="84"
+                               Margin="0,0,0,20" VerticalAlignment="Bottom"
+                               HorizontalAlignment="Center" Panel.ZIndex="20" />
+
+    </Grid>
+    </Border>
+</Window>

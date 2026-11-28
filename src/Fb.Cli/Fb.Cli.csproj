@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>Fb.Cli</RootNamespace>
+    <AssemblyName>Fb.Cli</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- 版本号与 GUI / Core 保持一致（1.2.15）；命令行打印的版本直接读这个值，不硬编码。 -->
+    <Version>1.2.22</Version>
+    <FileVersion>1.2.22.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Fb.Core\Fb.Core.csproj" />
+  </ItemGroup>
+
+</Project>

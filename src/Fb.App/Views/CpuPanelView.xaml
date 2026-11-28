@@ -1,0 +1,51 @@
+<UserControl x:Class="Fb.App.Views.CpuPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+    <ScrollViewer 
+                  VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+        <!-- 底部留 118px：悬浮 Dock 覆盖在内容之上，滚到底时最后一张卡片不会被挡住 -->
+        <StackPanel Margin="28,18,28,118">
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="CPU 拓扑（P / E 核）" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding TopologyText}" FontSize="26" FontWeight="SemiBold"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding CoreCountText}" Style="{StaticResource MonoText}" Margin="0,10,0,0" />
+                    <TextBlock Text="{Binding TopologyDetail}" Style="{StaticResource DimText}" />
+                    <TextBlock Text="识别方式：GetSystemCpuSetInformation → SYSTEM_CPU_SET_INFORMATION.EfficiencyClass。没有用老式 affinity 掩码去猜。"
+                               Style="{StaticResource DimText}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="当前前台进程可用核范围" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="只读采样" Style="{StaticResource DimText}" Margin="0,-10,0,10" />
+                    <TextBlock Text="{Binding ForegroundText}" TextWrapping="Wrap" LineHeight="22" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="核心分配" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding LassoText}" TextWrapping="Wrap" LineHeight="22" />
+                    <CheckBox Content="启用本程序的核心绑定（禁用）"
+                              IsEnabled="{Binding BindingDisabled, Converter={StaticResource InverseBool}}"
+                              Margin="0,14,0,4" />
+                    <TextBlock Text="{Binding BindingHint}" Style="{StaticResource DimText}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Background="{DynamicResource CardAltBrush}">
+                <StackPanel>
+                    <TextBlock Text="为什么这里没有可点的绑定开关" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="本版本不实现亲和性写入：写错了会让前台程序抢不到核，收益又很难量化。面板只负责把事实说清楚，不摆假开关。"
+                               Style="{StaticResource DimText}" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

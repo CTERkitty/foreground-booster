@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>Fb.App</RootNamespace>
+    <AssemblyName>ForegroundBooster</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <UseWPF>true</UseWPF>
+    <!-- 仅为了 NotifyIcon / ContextMenuStrip：这是 BCL 自带的 System.Windows.Forms，
+         不是第三方 NuGet 包。图标本身仍用 WPF Geometry 画。 -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>前台增效器</Product>
+    <AssemblyTitle>前台增效器</AssemblyTitle>
+    <!-- 版本号唯一来源：改这里就够。UI 的「关于」、启动日志、命令行版本输出全部读它，
+         不再各自写死（历史上出现过日志 0.5.0 / 命令行 0.2.0-t2-interop / csproj 0.5.0 三处不一致）。 -->
+    <Version>1.2.22</Version>
+    <AssemblyVersion>1.2.22.0</AssemblyVersion>
+    <FileVersion>1.2.22.0</FileVersion>
+    <Description>前台应用资源优先 + 内存清理 + 电源计划管理，所有改动可一键恢复</Description>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- 这个 WinForms 分析器（WFAC010）要求把高 DPI 设置从 manifest 挪到
+         ApplicationHighDpiMode 项目属性。本项目是 WPF 主导，PerMonitorV2 必须留在
+         manifest 里才对 WPF 生效；同时给出项目属性，两边都满足，只屏蔽这条误报。 -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <!-- WinForms 的隐式 using 会和 WPF 的 System.Windows 撞名（Application/MessageBox/...），
+       全部去掉，需要的地方写别名。 -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Fb.Core\Fb.Core.csproj" />
+  </ItemGroup>
+
+  <!-- T10：内嵌电源方案 .pow。必须是 EmbeddedResource——Content 在单文件发布下不会被打包进 exe，
+       换台电脑就没有可用的方案文件了。 -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\powercfg.pow" />
+  </ItemGroup>
+
+</Project>
