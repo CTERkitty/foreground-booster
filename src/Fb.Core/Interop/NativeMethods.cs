@@ -110,6 +110,17 @@ public static class NativeMethods
     public const uint TrimWorkingSetAccess =
         PROCESS_SET_QUOTA | PROCESS_QUERY_LIMITED_INFORMATION;
 
+    /// <summary>
+    /// 读亲和性所需权限。文档写的是 <c>PROCESS_QUERY_INFORMATION</c>，而
+    /// <c>PROCESS_QUERY_LIMITED_INFORMATION</c> 同样被接受，且能在更多进程上成功
+    /// （受保护进程往往只给 LIMITED）。这里用后者，与既有的 <c>ReadPriorityClass</c> 同一口径。
+    /// </summary>
+    public const uint AffinityReadAccess = PROCESS_QUERY_LIMITED_INFORMATION;
+
+    /// <summary>写亲和性所需权限（<c>SetProcessAffinityMask</c> 需要 PROCESS_SET_INFORMATION）。</summary>
+    public const uint AffinityWriteAccess =
+        PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION;
+
     // ---------------------------------------------------------------------
     // Window / foreground constants
     // ---------------------------------------------------------------------
@@ -296,6 +307,39 @@ public static class NativeMethods
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetPriorityClass(SafeProcessHandle hProcess, uint dwPriorityClass);
+
+    /// <summary>
+    /// GetProcessAffinityMask: 读进程的亲和性掩码，并顺带给出**本机可用处理器掩码**。
+    ///
+    /// <para>
+    /// <c>lpSystemAffinityMask</c> 是本进程所属处理器组内当前可用的处理器集合，正是
+    /// "这个核能不能被这个进程用"的判据：<c>want &amp; ~systemMask != 0</c> 就说明用户配的核心
+    /// 里有本机不存在（或系统屏蔽掉）的索引。T14 用它做**入口侧的越界检查**，而不是自己数核数
+    /// —— 数核数会把"被系统保留的核"也算进去，写下去必然失败。
+    /// </para>
+    ///
+    /// <para>
+    /// 掩码是 <c>KAFFINITY</c> = <c>ULONG_PTR</c>，**单组最多 64 个逻辑处理器**。
+    /// 超过 64 个逻辑处理器的机器需要处理器组 API（<c>SetThreadGroupAffinity</c>），
+    /// 本版不做：那种机器上 <c>&gt;= 64</c> 的索引会走"越界"分支被拒成 not-supported，
+    /// 而不是悄悄按低 64 位写进去（宁可什么都不做，也不做一半）。
+    /// </para>
+    /// </summary>
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetProcessAffinityMask(
+        SafeProcessHandle hProcess,
+        out UIntPtr lpProcessAffinityMask,
+        out UIntPtr lpSystemAffinityMask);
+
+    /// <summary>
+    /// SetProcessAffinityMask: 设置进程的亲和性掩码。需要 PROCESS_SET_INFORMATION。
+    /// 掩码为 0、或含被系统屏蔽的位时返回 FALSE + ERROR_INVALID_PARAMETER
+    /// （调用方在调它之前就应该用 <see cref="GetProcessAffinityMask"/> 的 systemMask 挡掉）。
+    /// </summary>
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetProcessAffinityMask(SafeProcessHandle hProcess, UIntPtr dwProcessAffinityMask);
 
     /// <summary>
     /// GetProcessInformation: the read counterpart of SetProcessInformation. Used for

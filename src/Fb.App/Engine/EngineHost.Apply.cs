@@ -81,6 +81,11 @@ public sealed partial class EngineHost : IDisposable
                 RaiseApplied(rows);
             }
 
+            // T14：Start 全量已经把命中自定义规则的进程设过一遍了，把它们登记成"已设过"，
+            // 免得 30 秒兜底再读一遍（读回相同 → Unchanged → 不写，无害，但没必要）。
+            // 关键是"登记"这件事本身：兜底只为首次出现的进程设一次，登记过就不再重设（约束 A）。
+            MarkCpuRulesApplied(decisions);
+
             Log.Info("event=engine-initial-apply rows=" + rows.Count + " decisions=" + decisions.Count);
         }
         catch (Exception ex)

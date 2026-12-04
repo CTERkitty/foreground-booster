@@ -59,6 +59,10 @@ public sealed partial class EngineHost : IDisposable
         _pidScope = pidScope;
         _onlyPids = pidScope;
         SyncWhitelist(settings.Current.UserWhitelist, notify: false);
+
+        // T14：自定义规则（白名单项 = {程序, 运行核心, 效率模式}）。
+        // 读失败一律按空规则集处理 —— 空集时整条决策路径与引入本功能前逐字一致。
+        _cpuRules = LoadCpuRules();
     }
 
     // ------------------------------------------------------------------
@@ -176,7 +180,9 @@ public sealed partial class EngineHost : IDisposable
 
             lock (_gate)
             {
-                _policy = new PolicyEngine(PolicyProfile.ForTier(tier));
+                // 档位 + 自定义规则一起注入：命中规则的进程在 Decide 里被改写，
+                // 于是"档位怎么切都冲不掉用户规则"（改写在唯一的决策入口完成，没有旁路）。
+                _policy = new PolicyEngine(PolicyProfile.ForTier(tier), CpuRules);
                 _journal = journal;
                 _tracker = tracker;
                 _applier = new ActionApplier(ProcessControl.Default, journal, new ActionApplierOptions
@@ -194,6 +200,10 @@ public sealed partial class EngineHost : IDisposable
 
             tracker.Start();
             StartAutoCleanTimer();
+            StartAfterGameWatch(tracker);
+            // T14：30 秒兜底，补"运行期间新启动、命中规则、但从不进前台"的进程。
+            // 只为"首次出现"设一次，之后不追（约束 A，见 EngineHost.CpuRules.cs）。
+            StartCpuRuleTimer();
 
             Log.Info("event=engine-start session=" + SessionId + " tier=" + tier
                      + " trigger=" + trigger
@@ -207,6 +217,8 @@ public sealed partial class EngineHost : IDisposable
         {
             Log.WriteNow(LogLevel.Error, "event=engine-start-failed ex=\"" + Log.Flatten(ex) + "\"");
 
+            StopAfterGameWatch(tracker);
+            StopCpuRuleTimer();
             try { tracker?.Dispose(); } catch { /* 关闭路径不抛 */ }
             try { journal?.Dispose(); } catch { /* 关闭路径不抛 */ }
 
@@ -255,6 +267,14 @@ public sealed partial class EngineHost : IDisposable
         }
 
         StopAutoCleanTimer();
+        // T14：兜底定时器随引擎一起停。恢复链本身不依赖它 —— 亲和性的写回走的是
+        // StopAndRestore → Restorer 那条既有路径，与这个定时器无关。
+        StopCpuRuleTimer();
+
+        // 事件驱动清理随引擎一起停：先取消在途的 10 分钟延迟，再拆 tracker（否则排队中的事件
+        // 可能在 tracker 已停之后才走到协调器——那里虽然会因 _afterGame 为 null 直接返回，
+        // 但先把延迟撤掉更干净，也避免"关闭引擎之后过 10 分钟还清一次"）。
+        StopAfterGameWatch(tracker);
 
         try { tracker?.Stop(); } catch (Exception ex) { Log.WriteNow(LogLevel.Warn, "event=tracker-stop-failed ex=\"" + Log.Flatten(ex) + "\""); }
         try { tracker?.Dispose(); } catch { /* 关闭路径不抛 */ }
@@ -375,10 +395,42 @@ public sealed partial class EngineHost : IDisposable
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// 手动清理：<c>requireUserIdle: false</c> —— 用户明确点了按钮，不能因为"正在用电脑"就什么都不做。
-    /// 自动清理（<see cref="TryAutoClean"/>）保持 <c>true</c>。
+    /// 手动清理：**激进档（M6）**。用户点了「立即清理」就是明确表达意图，所以这条路径与自动清理
+    /// 是两回事，三处一起放开：
+    /// <list type="number">
+    ///   <item>standby 用 <c>cmd=4</c> 清**全部**（自动路径恒用 <c>cmd=5</c> 只清低优先级）——
+    ///   这是"可用内存数字大幅下降"的主要来源。</item>
+    ///   <item>候选不受 <c>maxProcesses</c>（默认 30）与 <c>thresholdMb</c>（默认 300MB）约束：
+    ///   不设数量上限、工作集门槛降到 1MB。</item>
+    ///   <item><c>requireUserIdle: false</c> —— 不能因为"正在用电脑"就什么都不做。</item>
+    /// </list>
+    ///
+    /// <para>
+    /// <b>安全保护一条都没放开</b>（用户白名单 / session 0 / 关键进程 / 前台进程 /
+    /// 拿不到创建时间的进程 / <see cref="_onlyPids"/> 作用域），逐进程失败也照旧不中断整轮。
+    /// "要激进"不是放开这些的理由；<see cref="_onlyPids"/> 尤其不能碰——没有引擎运行时它就是
+    /// 调用方给的作用域，放开会让 CleanNow 去修剪真实进程（踩过一次）。
+    /// </para>
+    ///
+    /// <para>
+    /// 非管理员时 <c>cmd=4</c> 会如实失败（<c>STATUS_PRIVILEGE_NOT_HELD</c> →
+    /// <c>permission-denied</c>），结果里 <see cref="MemoryCleanResult.StandbyPermissionDenied"/> 为真，
+    /// **不假装成功、不吞错误**；UI 据此提示"以管理员重启可获得更彻底的清理"。
+    /// 其余步骤不受影响（一个步骤失败不中断整轮）。
+    /// </para>
+    ///
+    /// <para>
+    /// 自动清理（<see cref="TryAutoClean"/>）与 M5 的事件路径保持保守档，<c>requireUserIdle: true</c>
+    /// 或"只放宽这一项"，力度一个字都没变。
+    /// </para>
+    ///
+    /// <para>
+    /// <b>破坏性变更（M6）</b>：参数由旧的 <c>bool purgeLowPriorityStandby</c> 换成
+    /// <see cref="MemoryCleanProfile"/>。旧参数在激进档下已无意义（standby 一律请求、命令值只由档位
+    /// 决定），留一个"传了没用"的参数只会误导后人。全项目唯一调用点是内存面板 VM。
+    /// </para>
     /// </summary>
-    public MemoryCleanResult CleanNow(bool purgeLowPriorityStandby)
+    public MemoryCleanResult CleanNow(MemoryCleanProfile profile = MemoryCleanProfile.Aggressive)
     {
         var config = _memStore.Load();
         var journal = MemoryCleanJournal.Create(appName: SnapshotPaths.AppFolderName, trigger: "ui-manual");
@@ -390,9 +442,11 @@ public sealed partial class EngineHost : IDisposable
                 options: config.Options,
                 dryRun: false,
                 journal: journal,
-                requestStandbyPurge: purgeLowPriorityStandby,
+                // 激进档自己请求 standby（且清全部）；保守档保持"调用方没请求就不碰"的既有语义。
+                requestStandbyPurge: false,
                 onlyPids: _onlyPids,
-                requireUserIdle: false);
+                requireUserIdle: false,
+                profile: profile);
         }
         catch (Exception ex)
         {
@@ -412,7 +466,10 @@ public sealed partial class EngineHost : IDisposable
         try { _memStore.SaveLastRunUtc(now); } catch (Exception ex) { Log.Warn("event=memclean-save-lastrun-failed ex=" + Log.Flatten(ex)); }
 
         Log.Info("event=memclean-manual candidates=" + result.CandidateCount + " trimmed=" + result.TrimmedCount
-                 + " released=" + result.ProcessReleasedBytes + " userActive=" + result.UserActive);
+                 + " released=" + result.ProcessReleasedBytes + " userActive=" + result.UserActive
+                 + " profile=" + result.Profile
+                 + " standby=" + result.Standby
+                 + " systemDelta=" + result.SystemDeltaBytes);
         RaiseMemoryCleaned(result, "manual");
         return result;
     }

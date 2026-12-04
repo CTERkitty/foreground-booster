@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace Fb.Core;
@@ -72,10 +73,9 @@ public sealed partial class ProcessControl : IProcessControl
                 return ReadIoPriority(target);
 
             case ProcessField.AffinityMask:
-                // PLAN 3.1: affinity is deliberately never changed in v1; reading it is not
-                // needed by any consumer, so the field reports not-supported instead of a
-                // half-implemented value.
-                return FieldReadResult.Failure(field, ProcessControlError.NotSupported, 0, "affinity-mask-not-used-in-v1");
+                // T14 起亲和性**可读可写**，但只由「自定义规则」路径产出（档位规则表里永远没有它，
+                // 见 PolicyProfile.IsCompliant）。PLAN §3.1 的禁令为什么被推翻，见 ApplyAffinityMask。
+                return ReadAffinityMask(target);
 
             case ProcessField.WorkingSetTrimmed:
                 return FieldReadResult.Failure(field, ProcessControlError.NotSupported, 0, "write-only-pseudo-field");
@@ -107,7 +107,7 @@ public sealed partial class ProcessControl : IProcessControl
                 return ApplyIoPriority(target, value);
 
             case ProcessField.AffinityMask:
-                return FieldApplyResult.Failure(field, value, ProcessControlError.NotSupported, 0, "affinity-mask-forbidden-in-v1");
+                return ApplyAffinityMask(target, value);
 
             case ProcessField.WorkingSetTrimmed:
                 // Deliberately not a FieldValue write: use TrimWorkingSet so the caller cannot
@@ -361,6 +361,106 @@ public sealed partial class ProcessControl : IProcessControl
         }
 
         return FieldApplyResult.Success(ProcessField.MemoryPriority, before, value);
+    }
+
+    /// <summary>
+    /// 写进程亲和性（用户界面上叫「运行核心」）。
+    ///
+    /// <para>
+    /// <b>这里推翻了 PLAN §3.1 的「v1 绝不改亲和性」</b>，理由（用户 2026-12-04 裁决 + 编排者核验）：
+    /// </para>
+    /// <list type="number">
+    ///   <item>
+    ///     <b>性质变了。</b>PLAN §3.1 禁的是「程序自己猜着改全机进程的亲和性」：判据是运行时启发式
+    ///     （"这是游戏吗""哪个是渲染线程"），猜错就让用户的前台程序抢不到核，而收益无法量化。
+    ///     T14 改的是**用户逐条指定**的白名单项 —— 命中才改，不命中一个字都不动，
+    ///     不存在误判，误判代价那笔账（不对称代价）在这里不成立。
+    ///   </item>
+    ///   <item>
+    ///     <b>天然可逆。</b>亲和性就是一个位掩码：读一次、存一个数、写回一次。恢复链
+    ///     （<see cref="Restorer"/> → <c>Restore(target, field, before, expectedCurrent)</c>）
+    ///     **一个字都不用改**就覆盖了它 —— 它本来就是按通用字段协议工作的。
+    ///     对比之下，工作集修剪（<see cref="ProcessField.WorkingSetTrimmed"/>）才是真的不可逆。
+    ///   </item>
+    ///   <item>
+    ///     <b>不做维持。</b>只在进程"首次出现"时设一次；程序自己把亲和性改回去我们**不追**
+    ///     （用户明确厌恶"反复抢"）。见 <c>EngineHost.CpuRules.cs</c> 的注释与报告。
+    ///   </item>
+    /// </list>
+    ///
+    /// <para>
+    /// <b>「越界不静默截断」</b>：先用 <c>GetProcessAffinityMask</c> 拿本机可用掩码，
+    /// 请求值含不可用位（或为 0）时返回 <see cref="ProcessControlError.NotSupported"/>，
+    /// **什么都不写**。用 NotSupported 而不是 InvalidArgument 是刻意的：语义是
+    /// "这些核本机/本进程用不了"，落地器会如实记成 <c>skipped:not-supported</c>，
+    /// 而不是被当成"参数写错了"。手册改 config.json 写进一个 42（本机只有 0–15）就落在这里。
+    /// </para>
+    /// </summary>
+    private static FieldApplyResult ApplyAffinityMask(ProcessTarget target, FieldValue value)
+    {
+        using var handle = NativeMethods.OpenProcess(NativeMethods.AffinityWriteAccess, false, (uint)target.Pid);
+        if (!handle.IsValid)
+        {
+            var err = Marshal.GetLastWin32Error();
+            return FieldApplyResult.Failure(ProcessField.AffinityMask, value, MapOpenError(err), err, "open-process");
+        }
+
+        if (!ValidateIdentity(handle, target, out var identityError, out var identityWin32))
+        {
+            return FieldApplyResult.Failure(ProcessField.AffinityMask, value, identityError, identityWin32, "identity");
+        }
+
+        if (!NativeMethods.GetProcessAffinityMask(handle, out var beforeMask, out var systemMask))
+        {
+            var err = Marshal.GetLastWin32Error();
+            var unsupported = err == NativeMethods.ERROR_INVALID_PARAMETER;
+            return FieldApplyResult.Failure(
+                ProcessField.AffinityMask,
+                value,
+                unsupported ? ProcessControlError.NotSupported : MapFieldError(err),
+                err,
+                "get-process-affinity-mask");
+        }
+
+        var before = beforeMask.ToUInt64();
+        var want = value.AffinityMask;
+        var available = systemMask.ToUInt64();
+
+        if (want == 0)
+        {
+            return FieldApplyResult.Failure(
+                ProcessField.AffinityMask,
+                value,
+                ProcessControlError.NotSupported,
+                0,
+                "affinity-mask-empty: 请求的掩码为空（一个核心都没选，或索引超出 0–63 根本表达不出来）");
+        }
+
+        if ((want & ~available) != 0)
+        {
+            return FieldApplyResult.Failure(
+                ProcessField.AffinityMask,
+                value,
+                ProcessControlError.NotSupported,
+                0,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"affinity-mask-out-of-range: want=0x{want:X} available=0x{available:X}（不静默截断，什么都不写）"));
+        }
+
+        if (!NativeMethods.SetProcessAffinityMask(handle, new UIntPtr(want)))
+        {
+            var err = Marshal.GetLastWin32Error();
+            var unsupported = err == NativeMethods.ERROR_INVALID_PARAMETER;
+            return FieldApplyResult.Failure(
+                ProcessField.AffinityMask,
+                value,
+                unsupported ? ProcessControlError.NotSupported : MapFieldError(err),
+                err,
+                "set-process-affinity-mask");
+        }
+
+        return FieldApplyResult.Success(ProcessField.AffinityMask, FieldValue.FromAffinityMask(before), value);
     }
 
 

@@ -117,4 +117,42 @@ public sealed partial class ProcessControl : IProcessControl
 
         return FieldReadResult.Success(ProcessField.IoPriority, FieldValue.FromIoPriority(ioPriority));
     }
+
+    /// <summary>
+    /// 读进程亲和性掩码（「运行核心」的当前值）。
+    ///
+    /// <para>
+    /// 这个读不只为展示：恢复链用它做 <c>expectedCurrent</c> 比对 —— 当前值不等于我们当初写进去的值，
+    /// 就说明别人（用户自己、Process Lasso、或程序自己）动过，此时**不覆盖**并记
+    /// <c>skipped:changed-by-others</c>。这正是用户那句「如果亲和性已被自定义过就不要碰」
+    /// 在**恢复路径**上的落实（应用路径按白名单配置照常应用，见 ActionApplier 的口径说明）。
+    /// </para>
+    /// </summary>
+    private static FieldReadResult ReadAffinityMask(ProcessTarget target)
+    {
+        using var handle = NativeMethods.OpenProcess(NativeMethods.AffinityReadAccess, false, (uint)target.Pid);
+        if (!handle.IsValid)
+        {
+            var err = Marshal.GetLastWin32Error();
+            return FieldReadResult.Failure(ProcessField.AffinityMask, MapOpenError(err), err, "open-process");
+        }
+
+        if (!ValidateIdentity(handle, target, out var identityError, out var identityWin32))
+        {
+            return FieldReadResult.Failure(ProcessField.AffinityMask, identityError, identityWin32, "identity");
+        }
+
+        if (!NativeMethods.GetProcessAffinityMask(handle, out var processMask, out _))
+        {
+            var err = Marshal.GetLastWin32Error();
+            var unsupported = err == NativeMethods.ERROR_INVALID_PARAMETER;
+            return FieldReadResult.Failure(
+                ProcessField.AffinityMask,
+                unsupported ? ProcessControlError.NotSupported : MapFieldError(err),
+                err,
+                "get-process-affinity-mask");
+        }
+
+        return FieldReadResult.Success(ProcessField.AffinityMask, FieldValue.FromAffinityMask(processMask.ToUInt64()));
+    }
 }

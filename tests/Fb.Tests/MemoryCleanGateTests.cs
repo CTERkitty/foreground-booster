@@ -60,12 +60,17 @@ internal static class MemoryCleanGateTests
         MemoryCleanGate.Combine(options ?? Defaults, Foreground(fullscreen, known), Idle(idleMinutes), Cpu(cpuPercent));
 
     /// <summary>候选恒为 0 的 cleaner：任何修剪调用都记在 <see cref="FakeControl"/> 里（绝不动真进程）。</summary>
+    /// <remarks>
+    /// 第五个参数（假的步骤执行器）同样不能省：调度器这条路径会真的走到流水线，
+    /// 真实实现会在提升过的令牌下执行系统级动作。见 <see cref="FakeStepNative"/>。
+    /// </remarks>
     private static MemoryCleaner QuietCleaner(FakeControl control) =>
         new(
             control,
             _ => new WorkingSetSample(false, 0, "test-unreadable"),
             () => Foreground(),
-            () => Idle(30));
+            () => Idle(30),
+            new FakeStepNative());
 
     // ------------------------------------------------------------------
     // 选项与阈值

@@ -94,4 +94,58 @@ public static class UiText
         "页已被换出到待命列表，数据不丢；系统会在需要时读回，因此整机可用内存通常不变。";
 
     public const string MemoryBenefitCaption = "内存不紧张时收益接近零；本功能只在内存压力大时有意义。";
+
+    // ------------------------------------------------------------------
+    // 力度档（M6）：手动「立即清理」= 激进档，自动清理 = 保守档。
+    // 这几条文案是"为什么手动更明显、代价是什么、没权限时怎么办"的唯一出口。
+    // ------------------------------------------------------------------
+
+    /// <summary>力度档 token → 短名（<c>conservative</c> / <c>aggressive</c>）。</summary>
+    public static string ProfileName(string? token) => token switch
+    {
+        MemoryCleanProfiles.AggressiveToken => "手动激进档",
+        MemoryCleanProfiles.ConservativeToken => "自动保守档",
+        _ => "力度未知",
+    };
+
+    /// <summary>
+    /// 这一档放开什么、代价是什么。**不承诺做不到的事**：激进档明说"之后要重新读盘"，
+    /// 保守档明说"只清低优先级、候选受限"。
+    /// </summary>
+    public static string ProfileDescription(string? token) => token switch
+    {
+        MemoryCleanProfiles.AggressiveToken =>
+            "清掉全部待命页（文件缓存）且不限制候选进程数量；之后打开程序可能需要重新读盘，会略慢一点。",
+        MemoryCleanProfiles.ConservativeToken =>
+            "只清低优先级的待命页，候选按配置限制（默认工作集 300MB 以上、最多 30 个进程）；代价小。",
+        _ => "未说明。",
+    };
+
+    /// <summary>
+    /// 手动激进档的"力度"行首：<c>力度：手动激进档（清掉全部待命页…）</c>。
+    /// </summary>
+    public static string ProfileLine(string? token) =>
+        "力度：" + ProfileName(token) + "（" + ProfileDescription(token) + "）";
+
+    /// <summary>
+    /// 清全部待命页（<c>cmd=4</c>）需要 <c>SeProfileSingleProcessPrivilege</c>。
+    /// 非管理员时这一步**真的没执行**，必须说清"为什么效果打折"以及"怎么办"，
+    /// 而不是让用户疑惑"点了怎么没用"。
+    /// </summary>
+    public const string FullPurgeNeedsAdminHint =
+        "清全部待命页需要管理员权限，本次未执行（其余步骤照常）。"
+        + "以管理员身份重启本程序后，再点「立即清理」效果会更彻底。";
+
+    /// <summary>自动清理勾选框（低优先级 standby 放行）的说明：它只管**自动**清理。</summary>
+    public const string AutoStandbyOnlyHint =
+        "只影响自动清理（只清低优先级待命页）。手动点「立即清理」一律清全部待命页，与本开关无关。";
+
+    /// <summary>
+    /// 手动清理过于频繁时的一次性提醒（T13）。文案由用户逐字指定，呈现层只转发
+    /// <see cref="ManualCleanReminder.Text"/>，**本文件不得出现第二份字面量**——
+    /// 字面量放在 Fb.Core 是为了让 Fb.Tests 能对它做逐字断言（测试项目只引用 Fb.Core）。
+    /// 何时显示由 <see cref="ManualCleanReminder"/> 判定，见
+    /// <see cref="ManualCleanReminderOptions"/> 里逐个阈值写下的理由。
+    /// </summary>
+    public const string ManualCleanFrequentReminder = ManualCleanReminder.Text;
 }

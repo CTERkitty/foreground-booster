@@ -88,7 +88,17 @@ public sealed record MemoryCleanOptions
     /// <summary>默认参数（全部走 PLAN §9.4 的默认值，定时触发关闭）。</summary>
     public static MemoryCleanOptions Default => new();
 
-    /// <summary>把所有字段钳进合法区间，并记录被钳的项。</summary>
+    /// <summary>
+    /// 把所有字段钳进合法区间，并记录被钳的项。
+    ///
+    /// <para>
+    /// <b>注意它管的是"配置输入"，不是"力度档"</b>（M6）：手动激进档刻意不经过这里的下限
+    /// （<c>thresholdMb=1</c> / 不设进程数上限），因为那些数字来自
+    /// <see cref="MemoryCleanProfiles"/> 的常量而不是任何输入源——钳制是为"手能改的输入"
+    /// 准备的护栏，不是给档位常量用的。生效值一律看
+    /// <see cref="MemoryCleanResult.EffectiveThresholdMb"/> / <see cref="MemoryCleanResult.EffectiveMaxProcesses"/>。
+    /// </para>
+    /// </summary>
     public MemoryCleanOptions Clamped()
     {
         var notes = new List<string>(6);

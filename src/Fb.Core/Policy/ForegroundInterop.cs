@@ -50,8 +50,24 @@ internal static class ForegroundInterop
     /// <summary>MONITORINFOF_PRIMARY：主监视器标志位。</summary>
     public const uint MONITORINFOF_PRIMARY = 0x00000001;
 
-    /// <summary>全屏判定允许的边框误差（像素）。真实全屏独占/无边框窗口常有 1-2 px 溢出。</summary>
-    public const int FullscreenTolerancePx = 2;
+    /// <summary>
+    /// 全屏判定允许的边框误差（像素）。真实全屏独占/无边框窗口常有 1-2 px 溢出。
+    ///
+    /// <para>
+    /// <b>2026-11 由 2 改为 4</b>（用户裁决）：大量游戏以**无框窗口**运行，有些还"故意留一条边"
+    /// （贴边但差几像素、或把窗口铺满整个显示器却带 3 px 阴影），2 px 会漏判成非全屏——
+    /// 于是"正在玩游戏"被认成"没在玩游戏"，清理就会在游戏运行时动手。
+    /// 4 px 只放宽判定，不改变判定方式（仍是"窗口矩形 vs <c>rcMonitor</c>"，不看窗口样式）。
+    /// </para>
+    ///
+    /// <para>
+    /// <b>全项目只有这一处全屏判定的容差常量</b>，它有**两个**使用点，改一处两处都变：
+    /// ① <c>ForegroundTracker.IsFullscreenWindow</c>（前台跟踪，事件驱动路径用它）；
+    /// ② <c>ForegroundProbe.LooksFullscreen</c>（清理流水线的逐步"是否全屏"复查）。
+    /// 两者同一语义，必须一致——留两套容差就是留两套判定，正是项目禁止的。
+    /// </para>
+    /// </summary>
+    public const int FullscreenTolerancePx = 4;
 
     /// <summary>GetWindowLongPtrW 的索引：GWL_STYLE / GWL_EXSTYLE。</summary>
     public const int GWL_STYLE = -16;

@@ -166,8 +166,15 @@ public sealed class PolicyProfile
     }
 
     /// <summary>
-    /// 硬约束自检：任何策略都不得包含 REALTIME 或线程级/亲和性字段。
+    /// 硬约束自检：任何**档位**策略都不得包含 REALTIME、亲和性或工作集修剪字段。
     /// 构造函数之外没有入口能改字段，所以这是防御式断言，供测试与工厂复用。
+    ///
+    /// <para>
+    /// <b>T14 口径</b>：亲和性（<see cref="ProcessField.AffinityMask"/>）自 T14 起全局可写，
+    /// 但**档位永远不许碰它** —— 它只由用户逐条指定的自定义规则产出
+    /// （<see cref="CpuRuleApplier"/>）。这条检查因此继续成立、继续拦人：
+    /// 它保证"档位切换不会顺手改掉用户的核心设置"这件事在结构上不可能发生。
+    /// </para>
     /// </summary>
     public bool IsCompliant(out string? violation)
     {

@@ -93,6 +93,12 @@ public sealed record MemoryCleanResult
     /// <summary>主口径永远是进程级：系统差值会被其他进程的活动污染，不能当作"我们释放了多少"。</summary>
     public const string ProcessLevel = "process-level";
 
+    /// <summary>
+    /// 总量口径 = 进程级 Σ **加上**"全局清空工作集"那一步的实测量（M8b，激进档且测到时）。
+    /// 保守档永远不会读到它（那一档没有任何全局动作）。
+    /// </summary>
+    public const string ProcessAndGlobalLevel = "process-level+global-working-sets";
+
     public bool DryRun { get; init; }
 
     /// <summary><c>cli</c> / <c>threshold</c> / <c>interval</c> / <c>dry-run</c>。</summary>
@@ -124,6 +130,57 @@ public sealed record MemoryCleanResult
 
     /// <summary>释放量的权威口径，恒为 <see cref="ProcessLevel"/>。</summary>
     public string ReleasedSource { get; init; } = ProcessLevel;
+
+    // ------------------------------------------------------------------
+    // 以下三个字段是 M8b（2026-12）**只增**的：既有的两条释放量（ProcessReleasedBytes /
+    // SystemDeltaBytes）名称与语义一个字都没改，这里补的是"用户可见的那个数"。
+    //
+    // 起因是一次真机实测：激进档跑了全局 cmd=2（清空**所有**进程工作集，系统可用内存 +3.29GB），
+    // 而 ProcessReleasedBytes 只报 0.62GB——因为它的每个 before 都是在全局命令**之后**才读的，
+    // 那条命令的贡献落在它之外。相比之下保守档（逐进程那条路）反而报了 2.3GB，
+    // 于是"手动清理"在界面上看起来比自动清理还弱——而用户的全部诉求正是"点一下就要看见效果"。
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// **全局清空工作集**那一步的实测释放字节 =
+    /// 命令前后"全机进程工作集之和"的差。
+    ///
+    /// <para>
+    /// <c>null</c> 表示"没测"，绝不能读作"释放 0"：它涵盖三种情形——
+    /// 这一步没跑（保守档、<c>--only-pid</c> 收窄、游戏降级路径）、采样器不可用、
+    /// 或采样结果不降反升（不编负数）。三种情形的区分见
+    /// <see cref="MemoryCleanResult.Steps"/> 里 <c>WorkingSets</c> 那一步的 <c>detail</c>
+    /// （<c>global-released=unmeasured</c>）与 <c>ReleasedSource</c> 族字段。
+    /// </para>
+    ///
+    /// <para>
+    /// <b>它是下限</b>：读不到工作集的进程（session 0 的受保护进程等）不计入，两次采样之间
+    /// 各进程也已经开始重新换入代码页。方向一致朝"少报"，所以可安全展示给用户。
+    /// </para>
+    /// </summary>
+    public long? GlobalWorkingSetReleasedBytes { get; init; }
+
+    /// <summary>
+    /// **用户可见的"本轮释放量"**：<see cref="GlobalWorkingSetReleasedBytes"/>（有则加）
+    /// + <see cref="ProcessReleasedBytes"/>。UI 的「已回收工作集」与 CLI 的
+    /// <c>total released</c> 都读它。
+    ///
+    /// <list type="number">
+    ///   <item><b>保守档下它恒等于 <see cref="ProcessReleasedBytes"/></b>（那一档没有全局动作），
+    ///   于是自动路径显示的数字与旧版一字不差——这条是刻意的：本字段不许改变既有的保守档语义。</item>
+    ///   <item>两段账目的时间窗不重叠：全局那一步量的是"清空前 → trim 前"，逐进程 Σ 量的是
+    ///   "trim 前 → trim 后"，相加不会重复计算。</item>
+    ///   <item>它**仍然不等于**"整机可用内存的变化"（那是 <see cref="SystemDeltaBytes"/>，
+    ///   会被别的进程的分配/释放污染）。两个数字一起看才是完整的画面。</item>
+    /// </list>
+    /// </summary>
+    public long TotalReleasedBytes { get; init; }
+
+    /// <summary>
+    /// <see cref="TotalReleasedBytes"/> 的构成口径：<see cref="ProcessLevel"/>（只含逐进程 Σ）
+    /// 或 <see cref="ProcessAndGlobalLevel"/>（另含全局清空工作集那一步的实测量）。
+    /// </summary>
+    public string TotalReleasedSource { get; init; } = ProcessLevel;
 
     public IReadOnlyList<MemoryCleanCandidate> Candidates { get; init; } = Array.Empty<MemoryCleanCandidate>();
 
@@ -161,9 +218,86 @@ public sealed record MemoryCleanResult
     /// <summary>真实修剪的进程数（= 有 after 数字的进程数不计其内，只算 API 返回成功的）。</summary>
     public long ProcessReleasedMb => MemoryStatus.ToMegabytes(ProcessReleasedBytes);
 
+    /// <summary><see cref="TotalReleasedBytes"/> 的 MB 表示（CLI/UI 展示用）。</summary>
+    public long TotalReleasedMb => MemoryStatus.ToMegabytes(TotalReleasedBytes);
+
     /// <summary>
     /// T9：本轮走过的空闲门禁实测值与判定。只有 <c>--scheduled</c> / 固定节奏循环这条路径会填它；
     /// 手动触发或纯阈值触发为 null（那些路径不过门禁）。
     /// </summary>
     public MemoryCleanGateResult? Gate { get; init; }
+
+    // ------------------------------------------------------------------
+    // 以下字段是 2026-11 流水线改造**只增**的（既有字段的名称与语义一个字都没改）
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// 流水线里每一步的结局，顺序与 <see cref="MemoryCleanPipeline.OrderedSteps"/> 一致
+    /// （<c>CombinePages → WorkingSets → FileCache → ModifiedPages → StandbyLists</c>）。
+    ///
+    /// <para>
+    /// 存在的意义是**不允许笼统报"清理完成"**：哪一步成功、哪一步这台机器不支持、
+    /// 哪一步没权限，各自一个 <see cref="MemoryStepResult"/>，用户与 CLI/UI 都能逐个看到。
+    /// </para>
+    /// </summary>
+    public IReadOnlyList<MemoryStepResult> Steps { get; init; } = Array.Empty<MemoryStepResult>();
+
+    /// <summary>本次是否因检测到全屏（游戏）而降级为"只回收本进程托管堆"。</summary>
+    public bool GameProtected { get; init; }
+
+    /// <summary>原本计划的步骤数（正常为 5）。</summary>
+    public int PlannedSteps { get; init; }
+
+    /// <summary>
+    /// 最终计划的步骤数：降级为 <c>1</c>（只回收自身托管堆），否则等于 <see cref="PlannedSteps"/>。
+    /// <c>PlannedSteps=5</c> 而 <c>ExpectedSteps=1</c> 读作"原本计划 5 步，因检测到游戏降级为 1 步"。
+    /// </summary>
+    public int ExpectedSteps { get; init; }
+
+    /// <summary>是否**中途**降级（在已经执行过至少一步之后才检测到游戏）。</summary>
+    public bool EscalatedToGameProtection { get; init; }
+
+    /// <summary>
+    /// 清理前/后的中位数采样是否不可用。为真时 <see cref="Before"/> / <see cref="After"/> 的
+    /// <c>Ok</c> 都是 false，<see cref="SystemDeltaBytes"/> 因此**没有任何意义**（不要当成 0 释放）。
+    /// </summary>
+    public bool SamplingUnavailable { get; init; }
+
+    /// <summary>采样不可用/流水线取消的可读原因（否则为 null）。</summary>
+    public string? SamplingDetail { get; init; }
+
+    /// <summary>流水线是否被取消（提前收尾，未走完计划）。</summary>
+    public bool Cancelled { get; init; }
+
+    // ------------------------------------------------------------------
+    // 以下字段是 2026-11 / M6「手动清理激进档」**只增**的（既有字段的名称与语义一个字都没改）。
+    // 默认值一律是**保守档**：任何没显式设置它们的路径读到的都是最保守的那一套数字，
+    // 不会出现"某个未接线的结果看起来像激进档"。
+    // ------------------------------------------------------------------
+
+    /// <summary>本轮使用的力度档 token：<c>conservative</c> / <c>aggressive</c>（见 <see cref="MemoryCleanProfile"/>）。</summary>
+    public string Profile { get; init; } = MemoryCleanProfiles.ConservativeToken;
+
+    /// <summary>本轮**实际生效**的候选工作集下限（MB）。激进档为 1（≈ 不设门槛），保守档为配置值。</summary>
+    public int EffectiveThresholdMb { get; init; } = MemoryCleanOptions.DefaultThresholdMb;
+
+    /// <summary>本轮**实际生效**的进程数上限（0 = 不设上限）。激进档恒为 0。</summary>
+    public int EffectiveMaxProcesses { get; init; } = MemoryCleanOptions.DefaultMaxProcesses;
+
+    /// <summary><see cref="EffectiveMaxProcesses"/> 是否为"不设上限"。</summary>
+    public bool EffectiveMaxProcessesUnlimited { get; init; }
+
+    /// <summary>本轮 standby 调用使用的命令值：<c>4</c> = 清全部（手动激进档）、<c>5</c> = 只清低优先级（保守档）。</summary>
+    public int StandbyCommand { get; init; } = NtSetSystemInformationPurger.LowPriorityStandbyCommand;
+
+    /// <summary>
+    /// 本轮 standby 清理是否**因为权限不足**而未执行（<c>STATUS_PRIVILEGE_NOT_HELD</c>）。
+    ///
+    /// <para>
+    /// 只在手动激进档下有意义（保守档不请求时是 <c>false</c>）。它的存在是为了让
+    /// "点了按钮却没清掉待命列表"这件事有一个**明确、可断言的出口**：
+    /// UI 据此提示"以管理员重启可获得更彻底的清理"，而不是让用户疑惑"点了怎么没用"。
+    /// </para>
+    /// </summary>
+    public bool StandbyPermissionDenied { get; init; }
 }

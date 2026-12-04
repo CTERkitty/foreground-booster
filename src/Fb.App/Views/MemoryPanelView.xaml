@@ -51,6 +51,21 @@
                                TextWrapping="Wrap" />
                     <TextBlock Text="{Binding ResultDetail}" Margin="0,8,0,0" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding SkipCountsText}" Style="{StaticResource DimText}" />
+
+                    <!-- T13 频繁手动清理提醒：文案为空时整块 Collapsed（不占版面、不常驻）。
+                         配色与主界面恢复横幅（RecoveryBanner）同一套警示资源，深浅两主题都由主题字典给出，
+                         所以这里颜色一律 DynamicResource（StaticResource 会导致切主题时纹丝不动）。 -->
+                    <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0"
+                            Visibility="{Binding FrequentCleanReminder, Converter={StaticResource EmptyToCollapsed}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}"
+                                     VerticalAlignment="Top" Margin="0,5,10,0" />
+                            <TextBlock Text="{Binding FrequentCleanReminder}" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="手动清理不受「您正在使用电脑」限制：点了就动手（requireUserIdle:false）。自动清理仍然只在空闲时动手。"
                                Style="{StaticResource DimText}" />
                 </StackPanel>

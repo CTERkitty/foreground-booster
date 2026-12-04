@@ -73,18 +73,25 @@ internal static class MemoryCleanTests
         };
 
     /// <summary>工作集从参数字典读，其它一切走固定探针。</summary>
+    /// <param name="steps">
+    /// 步骤执行器。<b>默认就是假的</b>——真实实现会调 <c>NtSetSystemInformation</c> /
+    /// <c>SetSystemFileCacheSize</c>，而本机开发会话是提升过的令牌（Acquire 会成功），
+    /// 走真实实现等于"跑一次测试就动一次内核状态"。测试一律用 <see cref="FakeStepNative"/>。
+    /// </param>
     private static MemoryCleaner Cleaner(
         IReadOnlyDictionary<int, long> workingSetsMb,
         FakeControl? control = null,
         int? foregroundPid = null,
-        double idleMinutes = 30) =>
+        double idleMinutes = 30,
+        FakeStepNative? steps = null) =>
         new(
             control,
             pid => workingSetsMb.TryGetValue(pid, out var mb)
                 ? new WorkingSetSample(true, mb * 1024L * 1024L, null)
                 : new WorkingSetSample(false, 0, "gone"),
             () => new ForegroundSample(true, foregroundPid, null, "test"),
-            () => new IdleSample(true, (uint)(idleMinutes * 60_000), "test"));
+            () => new IdleSample(true, (uint)(idleMinutes * 60_000), "test"),
+            steps ?? new FakeStepNative());
 
     private static MemoryCleanOptions Options(
         int thresholdMb = 300,
@@ -481,15 +488,22 @@ internal static class MemoryCleanTests
     [Test]
     public static void MemoryStandbyPurgerReturnsNotAdminWithoutThrowing()
     {
-        var result = NtSetSystemInformationPurger.Default.PurgeLowPriorityStandby();
+        // 命令值必须与 phnt 的 SYSTEM_MEMORY_LIST_COMMAND 一致：5 = 低优先级 standby。
+        // 这就是 2026-11 那个"注释说低优先级、代码写 4（其实是清空全部）"的 bug 的回归防线。
+        Assert.Equal(5, NtSetSystemInformationPurger.LowPriorityStandbyCommand);
 
-        if (!Environment.IsPrivilegedProcess)
+        // 真实实现只在"注定失败"的路径上才允许被调用：令牌提升过时它会**真的清一次** standby list，
+        // 而跑单元测试不该改开发机的系统状态（本机的开发会话就是提升过的）。
+        if (Environment.IsPrivilegedProcess)
         {
-            Assert.Equal(StandbyPurgeOutcome.NotAdmin, result.Outcome);
-            Assert.Equal("not-admin", result.Token);
-            Assert.Equal(unchecked((int)0xC0000061), result.NtStatus);
+            return;
         }
 
+        var result = NtSetSystemInformationPurger.Default.PurgeLowPriorityStandby();
+
+        Assert.Equal(StandbyPurgeOutcome.NotAdmin, result.Outcome);
+        Assert.Equal("not-admin", result.Token);
+        Assert.Equal(unchecked((int)0xC0000061), result.NtStatus);
         Assert.False(result.Outcome == StandbyPurgeOutcome.Failed && result.Token.Length == 0);
     }
 
@@ -521,5 +535,46 @@ internal static class MemoryCleanTests
         catch (UnauthorizedAccessException)
         {
         }
+    }
+}
+
+/// <summary>
+/// 假的步骤执行器（<c>MemoryCleanTests</c> / <c>MemoryCleanGateTests</c> 共用）。
+///
+/// <para>
+/// 必要性与"可注入的 <see cref="IStandbyPurger"/>"同源，但更硬一层：真实的
+/// <see cref="WindowsMemoryStepNative"/> 会调 <c>NtSetSystemInformation</c> /
+/// <c>SetSystemFileCacheSize</c>，而在**提升过令牌**的开发会话里（本机就是）特权
+/// Acquire 会成功，于是它们真的会执行——那意味着"跑一次单元测试就改一次开发机的内核状态"。
+/// 所以测试路径上的 <see cref="MemoryCleaner"/> 一律注入本替身。
+/// </para>
+/// </summary>
+internal sealed class FakeStepNative : IMemoryStepNative
+{
+    private readonly Dictionary<MemoryCleanStep, int> _statuses = new();
+    private readonly List<string>? _timeline;
+
+    /// <param name="timeline">
+    /// 可选共享时间线：每执行一步就往里写一笔。用来证明"五步的真实**执行**顺序"
+    /// （而不只是计划顺序）——把本替身、<c>PipelineControl</c> 与 <c>FakePurger</c>
+    /// 接到同一个 <c>List&lt;string&gt;</c> 上即可。
+    /// </param>
+    public FakeStepNative(List<string>? timeline = null) => _timeline = timeline;
+
+    /// <summary>按调用顺序记录的步骤（用来断言顺序与"没被调用"）。</summary>
+    public List<MemoryCleanStep> Calls { get; } = new();
+
+    /// <summary>覆盖某一步的返回状态码（默认 0 = 成功）。</summary>
+    public FakeStepNative With(MemoryCleanStep step, int status)
+    {
+        _statuses[step] = status;
+        return this;
+    }
+
+    public int Execute(MemoryCleanStep step)
+    {
+        Calls.Add(step);
+        _timeline?.Add(MemoryStepResult.NameOf(step));
+        return _statuses.TryGetValue(step, out var status) ? status : 0;
     }
 }

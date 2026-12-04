@@ -17,6 +17,10 @@ namespace Fb.Cli.Commands;
 ///   <item><c>--purge-standby</c>：**显式请求**一次低优先级 standby 清理（PLAN §9.2 动作 B）。
 ///   默认不请求；普通权限下它会返回 <c>not-admin</c>，这是预期结果而不是错误。</item>
 ///   <item><c>--config &lt;path&gt;</c>：换一份 config.json（测试用）。</item>
+///   <item><c>--aggressive</c> / <c>--conservative</c>（M6）：力度档。**手动路径默认激进**
+///   （standby 用 <c>cmd=4</c> 清**全部**待命页 + 候选不设数量上限、工作集门槛 1MB），
+///   与用户点「立即清理」完全同一条路径；<c>--scheduled</c>（自动路径）**恒保守**，
+///   两者同时给会被拒绝。</item>
 /// </list>
 ///
 /// <para>
@@ -101,6 +105,12 @@ public static partial class MemCleanCommand
         // --scheduled = 自动触发（定时/阈值），用户正在用电脑就不动手。
         var requireUserIdle = cli.Scheduled;
 
+        // 力度档（M6）：**手动默认激进**（用户要的是立竿见影），--scheduled 恒保守。
+        // 这两条合起来就是需求原话——"激进只给手动，自动清理保持低频保守"。
+        var profile = cli.Scheduled
+            ? MemoryCleanProfile.Conservative
+            : cli.Profile ?? MemoryCleanProfile.Aggressive;
+
         if (cli.Scheduled)
         {
             // T9：--scheduled 一律走"空闲门禁"路线（到点 → 三门禁 → 通过才清理），不再看阈值/间隔。
@@ -143,13 +153,15 @@ public static partial class MemCleanCommand
         else if (cli.DryRun)
         {
             // dry-run 只看不动作：不动进程、不写日志、不受冷却期限制（否则没法反复核对候选）。
+            // 档位照传：dry-run 的意义正是"假如真跑会清谁"，用保守档去预览激进档会少列一大截候选。
             result = MemoryCleaner.Default.Clean(
                 effective,
                 dryRun: true,
                 journal: null,
                 requestStandbyPurge: false,
                 onlyPids: cli.OnlyPids,
-                requireUserIdle: requireUserIdle);
+                requireUserIdle: requireUserIdle,
+                profile: profile);
         }
         else
         {
@@ -158,7 +170,8 @@ public static partial class MemCleanCommand
                 dryRun: false,
                 requestStandbyPurge: cli.PurgeStandby,
                 onlyPids: cli.OnlyPids,
-                requireUserIdle: requireUserIdle);
+                requireUserIdle: requireUserIdle,
+                profile: profile);
         }
 
         if (cli.Json)
@@ -217,9 +230,15 @@ public static partial class MemCleanCommand
 
         /// <summary>
         /// 自动触发（定时/阈值）的调用方标记：为真时保留"用户活跃不剪"门槛。
-        /// 默认 false = 手动触发，用户点了「立即清理」就照其余条件执行。
+        /// 默认 false = 手动触发，用户点了「立即清理」或显式跑 CLI 就照其余条件执行。
         /// </summary>
         public bool Scheduled { get; init; }
+
+        /// <summary>
+        /// 力度档（M6）。<c>null</c> = 按触发来源自动决定：手动 → 激进档、自动（<c>--scheduled</c>）→ 保守档。
+        /// 显式 <c>--aggressive</c> / <c>--conservative</c> 优先（但 <c>--scheduled</c> 下不许激进，见 Parse 的校验）。
+        /// </summary>
+        public MemoryCleanProfile? Profile { get; init; }
     }
 
     /// <summary>返回 null 表示用户要的是用法说明（<c>--help</c>）。</summary>
@@ -293,6 +312,14 @@ public static partial class MemCleanCommand
                     options = options with { Scheduled = true };
                     break;
 
+                case "--aggressive":
+                    options = options with { Profile = MemoryCleanProfile.Aggressive };
+                    break;
+
+                case "--conservative":
+                    options = options with { Profile = MemoryCleanProfile.Conservative };
+                    break;
+
                 default:
                     throw new ArgumentException("unknown argument '" + arg + "'");
             }
@@ -302,6 +329,13 @@ public static partial class MemCleanCommand
         if (options.DryRun && options.PurgeStandby)
         {
             throw new ArgumentException("--dry-run 与 --purge-standby 不能同时使用（dry-run 不动作）");
+        }
+
+        // 自动路径只用保守档（M6 红线）：清全部 standby + 不设候选上限只给手动。
+        // 这里直接拒绝而不是"悄悄降级"——静默降级会让脚本以为它要的档位生效了。
+        if (options.Scheduled && options.Profile == MemoryCleanProfile.Aggressive)
+        {
+            throw new ArgumentException("--aggressive 与 --scheduled 不能同时使用：自动路径只用保守档（cmd=5、候选受限）");
         }
 
         return options;
@@ -350,10 +384,18 @@ public static partial class MemCleanCommand
         writer.WriteLine("  --interval-minutes N   定时触发间隔，0=关闭（默认 0，范围 5-240）");
         writer.WriteLine("  --save                 把本轮生效参数写回 config.json 的 memClean 段");
         writer.WriteLine("  --purge-standby        显式请求低优先级 standby 清理（普通权限会返回 not-admin）");
+        writer.WriteLine("                         保守档才需要它；激进档（手动默认）一律清全部待命页");
         writer.WriteLine("  --config <path>        指定 config.json（默认 %LOCALAPPDATA%\\ForegroundBooster\\config.json）");
         writer.WriteLine("  --only-pid <pid>       把候选收窄到指定 pid（可重复；验收/调试用，默认不设限）");
         writer.WriteLine("  --scheduled            以自动触发（定时/阈值）语义运行：用户活跃时不修剪；");
         writer.WriteLine("                         不加此开关 = 手动触发，不受用户空闲门槛限制");
+        writer.WriteLine();
+        writer.WriteLine("力度档（M6）：");
+        writer.WriteLine("  --aggressive           手动激进档（**手动默认**）：standby 用 cmd=4 清全部待命页，");
+        writer.WriteLine("                         候选不设数量上限、工作集门槛降到 1MB。用户点「立即清理」同此档。");
+        writer.WriteLine("                         非管理员时清全部那一步会如实报 permission-denied（不假装成功）。");
+        writer.WriteLine("  --conservative         手动保守档：只清低优先级待命页（cmd=5），候选按配置限制。");
+        writer.WriteLine("                         自动路径（--scheduled）恒用这一档，不接受 --aggressive。");
         writer.WriteLine();
         writer.WriteLine("T9 空闲门禁（--scheduled 时生效，三门禁全部满足才动手）：");
         writer.WriteLine("  --idle-cpu-percent N   整机 CPU 空闲率下限（默认 80，范围 50-99，GetSystemTimes 双采样 1 秒）");

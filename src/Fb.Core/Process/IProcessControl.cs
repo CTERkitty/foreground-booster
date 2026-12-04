@@ -20,6 +20,10 @@ namespace Fb.Core;
 //       Apply 的 Before 只是二次确认用的旁证，不替代「先落盘再写入」的顺序。
 //    5. 字段名使用 PLAN 4.1 的 Pascal 命名（PriorityClass 等），可直接作为
 //       jsonl 的 field 值。
+//    6. **T14 补充**：AffinityMask（运行核心）自 T14 起实现读写，推翻 PLAN §3.1 的
+//       "v1 绝不改亲和性"。三条边界不变：① 档位规则表里永远没有它（只有用户的自定义
+//       规则能产出）；② 恢复照走既有的 expectedCurrent 比对，"不是我们写的就不覆盖"；
+//       ③ 越界掩码被拒成 NotSupported，不静默截断。理由见 ProcessControl.ApplyAffinityMask。
 // =====================================================================================
 
 /// <summary>
@@ -39,7 +43,16 @@ public enum ProcessField
     /// <summary>IO_PRIORITY_HINT of the process' main thread, 0..4 (thread level only).</summary>
     IoPriority = 3,
 
-    /// <summary>Reserved: PLAN 3.1 forbids changing affinity in v1. Read/write return NotSupported.</summary>
+    /// <summary>
+    /// 运行核心（CPU 亲和性）。**T14 起可读可写**，推翻 PLAN §3.1 的"v1 绝不改亲和性"
+    /// （理由见 <c>ProcessControl.ApplyAffinityMask</c>）。
+    /// <para>
+    /// 它只由**用户逐条指定的自定义规则**产出：档位规则表里永远不含这个字段
+    /// （<see cref="PolicyProfile.IsCompliant"/> 仍然禁止），所以"档位不会偷偷改亲和性"这条承诺没变。
+    /// 请求值含本机不可用的位（或为空）时返回 <see cref="ProcessControlError.NotSupported"/>，
+    /// 什么都不写 —— **不静默截断**。
+    /// </para>
+    /// </summary>
     AffinityMask = 4,
 
     /// <summary>Pseudo-field: working-set trim. Write-only, not reversible (PLAN 4.4).</summary>

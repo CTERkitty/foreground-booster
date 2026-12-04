@@ -73,7 +73,7 @@ public sealed class MainViewModel : ObservableObject
         _rowsView = CollectionViewSource.GetDefaultView(Rows);
         _rowsView.Filter = RowFilter;
         Memory = new MemoryPanelViewModel(engine, settings);
-        Cpu = new CpuPanelViewModel();
+        Cpu = new CpuPanelViewModel(engine);
         Settings = new SettingsViewModel(engine, settings);
 
         ToggleCommand = new RelayCommand(() => _ = ToggleAsync(!IsEngineOn, "main"), () => !_isBusy && _startupSecondsLeft <= 0);

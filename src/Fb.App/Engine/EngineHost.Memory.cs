@@ -252,4 +252,128 @@ public sealed partial class EngineHost : IDisposable
     // ------------------------------------------------------------------
 
     /// <summary>扫描默认目录里"没写完"的会话并回滚。App 启动时后台调用。</summary>
+
+    // ------------------------------------------------------------------
+    // M5（2026-11）：事件驱动的「游戏/全屏结束后清理一次」
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// 前台事件 → 事件驱动清理协调器（见 <see cref="AfterGameCleanCoordinator"/>）。
+    /// 引擎未运行时为 null —— 这条路径与自动清理一样，只在引擎开启期间存在
+    /// （前台跟踪器本身就是引擎的一部分，引擎关掉就没有"全屏事件"可听了）。
+    /// </summary>
+    private AfterGameCleanCoordinator? _afterGame;
+
+    /// <summary>
+    /// 接线：把 tracker 的前台事件喂给协调器。**只订阅、不采样**——全屏判定完全复用
+    /// <see cref="ForegroundInfo.IsFullscreen"/>（它的唯一来源是 <c>ForegroundTracker.IsFullscreenWindow</c>），
+    /// 本方法里没有任何窗口矩形比较。
+    /// </summary>
+    private void StartAfterGameWatch(ForegroundTracker tracker)
+    {
+        AfterGameCleanCoordinator coordinator;
+        MemoryCleanConfig config;
+        AutoCleanSettings settings;
+
+        try
+        {
+            config = LoadMemoryConfig();
+            settings = _settings.Current.ToAutoClean();
+        }
+        catch (Exception ex)
+        {
+            // 配置读不出来就不接线：这条路径是"锦上添花"，不该影响引擎启动。
+            Log.WriteNow(LogLevel.Warn, "event=memclean-after-game-watch-failed ex=\"" + Log.Flatten(ex) + "\"");
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_afterGame is not null)
+            {
+                return;
+            }
+
+            coordinator = new AfterGameCleanCoordinator(
+                settings: config.AfterGame,
+                // 保守档 = 自动档参数（thresholdMb=300 / maxProcesses=30）；激进档只留给手动路径。
+                cleanOptions: config.Options,
+                cleaner: _cleaner,
+                // lastRunUtc 与自动/手动路径共用同一份：三条路径都算"一次真实清理"，
+                // 否则 30 分钟最小间隔挡不住"手动清完 1 分钟后事件路径又来一次"。
+                store: _memStore,
+                onlyPids: _onlyPids,
+                purgeStandby: settings.PurgeLowPriorityStandby,
+                journalFactory: () => MemoryCleanJournal.Create(
+                    appName: SnapshotPaths.AppFolderName,
+                    trigger: "ui-" + AfterGameCleanStatus.TriggerToken),
+                onOutcome: OnAfterGameOutcome);
+
+            _afterGame = coordinator;
+        }
+
+        tracker.Changed += OnForegroundForAfterGame;
+
+        Log.Info("event=memclean-after-game-watch state=on " + config.AfterGame.Describe()
+                 + " profile=" + AfterGameCleanCoordinator.ConservativeProfileToken
+                 + " standby=" + (settings.PurgeLowPriorityStandby ? "low-priority" : "off"));
+    }
+
+    /// <summary>停止接线：解绑事件、取消在途延迟。幂等（重复调用不会重复 Dispose）。</summary>
+    private void StopAfterGameWatch(ForegroundTracker? tracker = null)
+    {
+        AfterGameCleanCoordinator? coordinator;
+        lock (_gate)
+        {
+            coordinator = _afterGame;
+            _afterGame = null;
+        }
+
+        if (tracker is not null)
+        {
+            try
+            {
+                tracker.Changed -= OnForegroundForAfterGame;
+            }
+            catch (Exception)
+            {
+                // 解绑失败不阻断停机路径。
+            }
+        }
+
+        coordinator?.Dispose();
+    }
+
+    /// <summary>
+    /// 前台事件 → 协调器。事件在 tracker 的 worker 线程上同步触发，这里必须极快返回
+    /// （<see cref="AfterGameCleanCoordinator.Observe"/> 只做状态机，延迟与清理都在线程池上）。
+    /// </summary>
+    private void OnForegroundForAfterGame(object? sender, ForegroundChangedEventArgs e)
+    {
+        var coordinator = Volatile.Read(ref _afterGame);
+        if (coordinator is null)
+        {
+            return;
+        }
+
+        var info = e.Info;
+        coordinator.Observe(new ForegroundSample(
+            Ok: true,
+            Pid: info.Pid > 0 ? info.Pid : null,
+            HostPid: info.HostPid > 0 ? info.HostPid : null,
+            Detail: "tracker",
+            IsFullscreen: info.IsFullscreen,
+            FullscreenKnown: true));
+    }
+
+    /// <summary>协调器的每次结局回调：只有真清理了才抛 UI 事件，其余结局已经在 Core 的日志里留痕。</summary>
+    private void OnAfterGameOutcome(AfterGameCleanStatus status)
+    {
+        if (status.Outcome != AfterGameCleanStatus.OutcomeCleaned || status.Result is null)
+        {
+            return;
+        }
+
+        RaiseMemoryCleaned(status.Result, AfterGameCleanStatus.TriggerToken);
+    }
 }

@@ -1,12 +1,12 @@
-# ForegroundBooster 测试矩阵（v1.2.22 交付版）
+# ForegroundBooster 测试矩阵（v1.2.26 交付版）
 
-被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.22，自包含单文件 win-x64）
+被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.25，自包含单文件 win-x64）
 SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致）
 体积：见交付目录实际字节数
-测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）
+测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）
 测试机：<主机名> / Windows 10.0.26100 / 单用户日常主力机（测试期间正在使用）
 测试身份：`%COMPUTERNAME%\%USERNAME%`，`IsInRole(Administrator) = False`（全程非管理员）
-执行者：T6 构建/发布（devops-engineer，13 条基线）+ T14 交付验收（lead，补 4 条 v1.2 用例）+ 本轮 W1/W2/W7/T9 各任务执行者（v1.2.22 的 4 条用例）
+执行者：T6 构建/发布（devops-engineer，13 条基线）+ T14 交付验收（lead，补 4 条 v1.2 用例）+ 本轮 W1/W2/W7/T9 各任务执行者（v1.2.22 的 4 条用例）+ R1 发布交付（devops-engineer，v1.2.23 的打包 / 部署 / 交付用例 47）+ R2 发布交付（devops-engineer，v1.2.24 的打包 / 部署 / 交付用例 48）+ R3 发布交付（devops-engineer，v1.2.25 的打包 / 部署 / 交付用例 49）
 
 > v1.2.0 变更影响面：UI 全面重构（底部悬浮 Dock 五页导航）、内存清理加入三门禁与
 > 默认拉满（95% / 240 分钟 / 开关默认开）、新增电源计划模块、软件名与版本统一为
@@ -19,6 +19,43 @@ SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致
 > 浅色细节精调（`ScrimBrush` / 阴影 / Dock 透镜与焦点环 / 状态点）。用例 42–45 为本版新增。
 > **未包含**：内存清理门禁的键鼠判据调整（用户已裁决但代码未改，见用例 45.3 说明）、
 > 抖动统计低频日志、门禁碎片聚合与日志三写一、测试污染 F10 修复。
+
+> v1.2.23 变更影响面：内存清理由 1–2 步改为 **5 步流水线**
+> （`MemoryCleanPipeline` / `MemoryCleanSteps` / `MemoryCleanResult`）、standby 常量修正
+> （低优先级 `5` / 清全部 `4`，`NtSetSystemInformationPurger`）、特权显式获取与引用计数
+> （`MemoryCleanPrivilege`）、力度档（`MemoryCleanProfile`：手动激进 / 自动保守）、
+> 事件驱动的「全屏结束后延迟 10 分钟清理」（`AfterGameCleanCoordinator` /
+> `AfterGameCleanSettings`）、全屏容差 2 px → **4 px**（`ForegroundInterop.FullscreenTolerancePx`）、
+> 逐步结果的消费者（UI `MemoryStepText` + 日志步骤摘要）。用例 47 为本版新增。
+> **未包含**：门禁键鼠判据调整（仍未落代码）、抖动统计低频日志、门禁碎片聚合与日志三写一、
+> 测试污染 F10 修复、README 配图重抓。
+
+> v1.2.24 变更影响面：**只动手动激进档，保守档与一切自动路径逐字未变**。
+> 激进档清工作集改走一条全局命令（`MemoryNativeMethods.MemoryEmptyWorkingSets` = 2 /
+> `MemoryCleanSteps.EmptyAllWorkingSets`，替代原先的"一次一个进程"）、激进档计划新增
+> `RegistryCache` 步骤并插在 `FileCache` 与 `ModifiedPages` 之间（信息类 155 /
+> `SystemRegistryReconciliationInformation`，`MemoryCleanSteps.PurgeRegistryCache`）、
+> 释放量新增全局段与总量两个字段（`MemoryCleanResult.GlobalWorkingSetReleasedBytes` /
+> `TotalReleasedBytes` / `TotalReleasedSource`）供 UI「已回收工作集」与 CLI
+> `total released` 读取。用例 48 为本版新增。
+> **未包含**：门禁键鼠判据调整（仍未落代码）、注册表缓存步骤的独立收益计量（无确证口径，
+> 不编数字）、抖动统计低频日志、门禁碎片聚合与日志三写一、测试污染 F10 修复、README 配图重抓。
+
+> v1.2.25 变更影响面：三项新功能 —— ① **exe 应用图标**（`src\Fb.App\Assets\app.ico`，7 帧，
+> 64,081 字节 + `Fb.App.csproj:19` 的 `<ApplicationIcon>`；纯资源接线，不改任何行为）；
+> ② **手动清理频繁提醒**（`Fb.Core\Memory\ManualCleanReminder.cs` 的判据与
+> `ManualCleanReminderOptions` 四个常量 + 文案单一来源 `ManualCleanReminder.Text`；
+> UI 侧在「手动清理」卡片结果区显示横幅，喂入点唯一 = `CleanNowAsync` 的
+> `UpdateFrequentCleanReminder`）；③ **CPU 拓扑白名单**（`Fb.Core\Cpu\CpuRuleSet.cs` /
+> `CpuRuleConfigStore.cs` —— `config.json` 新增 `cpuRules` 段，**旧配置缺该段时按空集加载且不碰文件** /
+> `ProcessControl.ApplyAffinityMask` —— 亲和性由「只读」变为可写，**推翻 PLAN §3.1** /
+> `PolicyEngine` 的 `Decide` 层改写（自定义规则优先于档位）/
+> `EngineHost.CpuRules.cs` —— 30 秒兜底只对「首次出现」设一次、效率模式事件驱动 /
+> `CpuPanelView` + `CpuPanelViewModel` —— P/E 分组、每物理核一格显示线程号、
+> 五个快捷按钮、已选 N/M，**复用 59 键色板未新增任何键**）。用例 49 为本版新增。
+> **未包含**：托盘图标未与新的应用图标统一、提醒横幅未在产品运行实例点按钮实测
+> （离屏渲染 + 逐字断言取证）、资源管理器图标缓存刷新、门禁键鼠判据调整（仍未落代码）、
+> 测试污染 F10 修复、README 配图重抓。
 
 > 诚实声明：本文件里标「通过」的每一条都有本机原始输出贴在下面，可以直接复制命令复跑。
 > 标「未执行」的是**真的没跑**，只写原因和给用户的自测步骤，绝不写「预期通过」。
@@ -77,9 +114,17 @@ SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致
 | 44 | 浅色主题 + 跟随系统（v1.2.22 新增，原 W7） | **通过** | ① 新增 `Themes\Dark.xaml` / `Themes\Light.xaml`，各 **59 键**且键集合完全相同（脚本核对）；深色取值 = 改前字面量，**深色观感零回归**；② 对比度按**从截图实测像素**算 WCAG（非拿预设色表自证）：窗口背景 `#FFFFFF`/`#1C1C1E` = **17.01**；卡片与正文 `#FFFFFF`/`#1B5FD9` = **5.70**；次级文字 `#5F6368` on 白 = **5.85 / 6.05**；主按钮 `#1B5FD9`/白字 = **5.70**；输入框描边 `#8E8E98` on 白 = **3.24**（非文本，要求 ≥3.0）；Dock 未选中/选中文字 = **5.60 / 5.27** —— 全部达标；③ 切换**双向可逆**：深→浅→深三次取色回到与初始完全一致的值（`#1B1B1D / #0B0C0F / #9AA0A6 / #26282C / #2B2D30`）；④ 三档确认：**跟随系统**（浅色(1)→浅色、深色(0)→深色）、**固定深色**（浅色(1) 时仍 `#1B1B1D / #2B2D30 / #282A2C`，`themeMode=Dark`）、**固定浅色**（深色(0) 时 `#F4F4F6 / #FFFFFF / #F3F3F3`，`themeMode=Light`）；⑤ **无白底白字**：深色特征色 `#3A3D44`、`#4C8DFF` 采样命中 **0** 像素（仅残留 115 个 `#2B2D30` 像素在 Dock 文字抗锯齿边缘，非未主题化残留）；⑥ **边框可见**：`InputBorderBrush #8E8E98` 精确命中 **3734** 像素，落在 TextBox（y=295/362）与 ListBox（y=375/512）整行边界；⑦ 115 处颜色引用改 `DynamicResource`；⑧ `build` 0/0、`test` **171/171 PASS**；⑨ 强调色不用深色那个 `#4C8DFF`（白底上只有 **3.20**，不达 AA），浅色改用 `#1B5FD9`（亮度 0.1343 ≤ 0.1833，白底与外字双过 5.70/5.70） |
 | 45 | 浅色细节精调（v1.2.22 新增，原 T9） | **通过** | ① 底部遮罩抽成主题键 `ScrimBrush`（**不是隐藏**，`MainWindow.xaml:168-179`）：浅色下底部由近黑变 **`#EFEFF3`** 与窗口底同值 → 黑带消失，深色保持 **`#07080A`**；② 6 处阴影按浅色重标定降到 **30%–40%**（依据：浅底反射率 ≈ 1.0 vs 深底 ≈ 0.026，同一黑影视觉权重高一个数量级；T8 §6.6 已实测到浅色下「卡片周围可见更明显的灰色光晕」）；③ Dock 透镜：**未照建议改成低 alpha 黑**——实测选中项文字用 `AccentBrush #1B5FD9` 压条体 `#F3F3F3` 对比度仅 **5.13**，余量太窄；改按主题公式取色，实测与公式精确吻合（dark `#484A4B` / light `#E7ECF6`）；④ 焦点环：浅色改 `Fill=#00000000`（全透明）+ `Stroke=#1B5FD9` + 2 DIP 描边 —— 照搬深色实心块虽对比度够（5.37）但**会把选中项图标与文字整个盖住**；UIA `SetFocus` 触发实测出现 `#1B5FD9` 描边；⑤ 状态点三色浅色对比度 **1.88 / 2.03 / 2.64 → 6.05 / 6.33 / 6.24**；⑥ 字典由 43 键扩到 **59 键**（新增 `ScrimBrush` + 6 个 `DropShadowEffect` + 6 个 Dock 键 + 3 个 `StatusDot*Brush`）；⑦ `build` 0 警告 0 错误、`test` **171/171 PASS**；⑧ **未改**：深色键盘焦点环对比度仅 **1.38**（`#1AFFFFFF` on `#2B2D30`），属 T8 之前既有弱点，本轮明确「深色保持现状」 |
 | 46 | 打包三连 + 部署 + 自启通道核对（v1.2.22 新增） | **见下方 §46** | `Publish` / `Verify` / `SelfTest` 三条 exit 0；部署位 `FileVersion = 1.2.22.0`；三处自启通道实际指向逐条列出 |
+| 47 | 内存清理改造发布：升版 + 打包三连 + 部署 + 交付（v1.2.23 新增） | **见下方 §47** | `build.ps1 -Target Test` **227/227 PASS**（exit 0）；`Publish` **exit 0**（exe 163,379,708 字节，SHA256 `e0aa5fb9…475b1e`）；`Verify` **exit 0**（五项全 ok）；`SelfTest` **exit 1**（既有环境障碍：交付目录 + ShellExecute 被拦；步骤 1 通过，同字节副本的等价验证 **exit 0**）；部署位 `FileVersion = 1.2.23.0`、旧版备份 `.bak-1223`；远端未推送（`HEAD == origin/main == 32d19f6`） |
+| 48 | 手动激进档力度对齐 + 释放量统计口径修正的发布：升版 + 打包三连 + 部署 + 交付（v1.2.24 新增） | **见下方 §48** | `build.ps1 -Target Test` **246/246 PASS**（exit 0）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` / `SelfTest` 退出码与关键输出见 §48.2–§48.4；部署位 `FileVersion = 1.2.24.0`、旧版备份 `.bak-1224`；远端未推送（`HEAD == origin/main == 32d19f6`） |
+| 49 | 应用图标 + 手动清理频繁提醒 + CPU 拓扑白名单的发布：升版 + 打包三连 + 部署 + 交付（v1.2.25 新增） | **见下方 §49** | `build.ps1 -Target Test` **287/287 PASS**（exit 0，v1.2.24 的 246 条一条未删）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` / `SelfTest` 退出码与关键输出见 §49.2–§49.4；部署位 `FileVersion = 1.2.25.0`、旧版备份 `.bak-1225`、图标资源用 `ExtractAssociatedIcon` 实测可提取；远端未推送（`HEAD == origin/main == 32d19f6`） |
+| 50 | 核心选择器的术语与信息层级统一的发布：升版 + 打包三连 + 部署 + 交付（v1.2.26 新增） | **见下方 §50** | `build.ps1 -Target Test` **287/287 PASS**（exit 0，本轮**未新增未删除**用例）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` / `SelfTest` 退出码与关键输出见 §50.2–§50.4；部署位 `FileVersion = 1.2.26.0`、旧版备份 `.bak-1226`、图标资源用 `ExtractAssociatedIcon` 实测可提取；远端未推送（`HEAD == origin/main == 32d19f6`） |
 
-统计：通过 38 条，未执行 8 条，不通过 0 条（共 46 条）。
-（未执行的 8 条全部是「本机无法安全制造该场景」，逐条写了原因与用户自测步骤，无一条写成通过。）
+统计：通过 41 条，未执行 8 条，不通过 0 条（共 50 条）。
+（未执行的 8 条全部是「本机无法安全制造该场景」，逐条写了原因与用户自测步骤，无一条写成通过。
+第 46、47、48、49、50 五条是「见下方」的发布 / 交付用例：第 47 条内部**只有 `SelfTest` 一项为 exit 1**
+（既有环境障碍，非本版产物，已用交叉实验 + 等价验证定位），其余各项 —— 单元测试 227/227、
+`Publish`、`Verify`、部署与版本资源、启动验证、交付四件 —— **全部通过**；
+第 48 条的各项结果见 §48；第 49 条的各项结果见 §49；第 50 条的各项结果见 §50。）
 
 ---
 
@@ -1275,8 +1320,8 @@ event=recover-scan files=760 closed-skipped=757 parsed=3 elapsedMs=136
 |---|---|---|
 | A | 交付目录 exe，`-WorkingDirectory D:\` | FAILED（ERROR_CANCELLED） |
 | C | 同一 exe 拷到 `D:\` 根 | **OK**（标题「前台增效器」） |
-| E | 同一 exe 拷到纯 ASCII 路径 `D:\fb-probe-ascii\` | **OK** |
-| H | 同一 exe 拷到**中文**路径 `D:\fb-probe-中文目录\` | **OK**（证明不是中文路径问题） |
+| E | 同一 exe 拷到纯 ASCII 路径 `「临时目录」\` | **OK** |
+| H | 同一 exe 拷到**中文**路径 `「临时目录」\` | **OK**（证明不是中文路径问题） |
 | I / Q | 同一 exe 拷到 `<工作目录>\` 及其子目录 | **FAILED** |
 | J | `notepad.exe` 拷进交付目录 | **OK**（证明不是目录不可执行） |
 | K | 同一 exe，`UseShellExecute=false` 直接 `Process.Start` | **OK** |
@@ -1406,4 +1451,656 @@ zip 内含三件且大小与源文件一致：`ForegroundBooster.exe` 163,187,19
 
 `build.ps1 -Target Test` → **`171/171 passed, 0 failed. RESULT: PASS`，exit 0**（耗时 7.1 s），
 确认打包与部署过程未破坏代码。
+
+---
+
+# v1.2.23 本轮新增用例（47）
+
+## 47. 内存清理改造发布：升版 + 打包三连 + 部署 + 交付（v1.2.23 新增）
+
+### 47.1 本轮发布的代码（工作树里 M1 / M3 / M5 / M6 / M7 的累积改动）
+
+| 项 | 内容 |
+|---|---|
+| M1 | 清理由 1–2 步改为 **5 步流水线**（`CombinePages → WorkingSets → FileCache → ModifiedPages → StandbyLists`，standby 永远最后）；修正 standby 常量（低优先级 `5`、清全部 `4`）；特权改显式获取 |
+| M3 / M7 | 修掉独立评审的 **1 个阻断**（免特权的脏页刷写被误加特权要求 → 永不执行）+ 5 个重要问题（特权并发引用计数、还原失败不再静默、已释放的 CTS、步骤结果接入 UI/日志、测试注入点真正被使用） |
+| M5 | 新增事件驱动清理：全屏 → 非全屏后**延迟 10 分钟**、到期复查（又全屏则取消）、距上次清理 < 30 分钟则跳过；保守档；全屏容差 2 → 4 px |
+| M6 | 手动「立即清理」改**激进档**（standby `cmd=4` 清全部、候选不设上限、工作集门槛 1 MB）；自动路径逐字不变 |
+
+### 47.2 升版与文档
+
+| 项 | 实测 |
+|---|---|
+| 版本号 | `src\Fb.App\Fb.App.csproj:20-22`（`Version` / `AssemblyVersion` / `FileVersion`）、`src\Fb.Core\Fb.Core.csproj:12-13`、`src\Fb.Cli\Fb.Cli.csproj:13-14` —— 全部 `1.2.23` / `1.2.23.0` |
+| `docs\CHANGELOG.md` | 新增 v1.2.23 段落（8 小节：5 步流水线 / 常量修正 / 手动激进档 / 事件驱动清理 / 6 项评审修复 / 验证 / 未做项 / 交付表） |
+| `docs\TEST-MATRIX.md` | 标题与头部改 v1.2.23、新增 v1.2.23 变更影响面、本用例 47 |
+| `README.md` | 版本行 `v1.2.23 ｜ 测试 227/227`；内存清理特性段重写（5 步流水线 / 手动激进档 / 事件驱动 / 全屏降级）；已知限制里的空闲门禁一条补注；构建命令注释 171 → 227 |
+| `docs\how-to-run.txt` | 首行 v1.2.23；第 3 节内存清理段更新；新增第 27 节（v1.2.23 行为变化） |
+| `docs\USER-GUIDE.md` | §3 内存清理页：手动激进档、事件驱动清理、5 步流水线逐条写入 |
+
+### 47.3 单元测试（实测）
+
+```text
+build.ps1 -Target Test
+Fb.Tests - dependency-free console runner (227 tests)
+...
+227/227 passed, 0 failed.
+RESULT: PASS
+[build.ps1] Test completed OK      exit 0
+```
+
+v1.2.22 的 171 条**一条未删**（+56）。副作用如实记录：本轮测试向真实 `sessions\` 目录写了 8 个门禁碎片文件（既有缺陷 **F10**，测试自身的副作用，未修）。
+
+### 47.4 打包三连（实测）
+
+| 命令 | 退出码 | 关键输出 |
+|---|---|---|
+| `package.ps1 -Target Publish -DeliveryDir 「交付目录」` | **0** | sdk `8.0.428`；publish **69.7 s**；exe `163,379,708` 字节（155.8 MB）；SHA256 `e0aa5fb9db73e3030c93474a4cfa870e9628029d9b59309b8987ebd023475b1e`；zip 62.7 MB；时间戳 `2026-12-04 04:33:32`；收尾自动执行 Verify，五项全 ok |
+| `package.ps1 -Target Verify -DeliveryDir 「交付目录」` | **0** | 五项全 ok：exe 存在 / 交付目录恰好 1 个 `.exe` / SHA256 与 `SHA256.txt` 一致 / portable zip 在 / `如何运行.txt` 在 |
+| `package.ps1 -Target SelfTest -DeliveryDir 「交付目录」` | **1** | 步骤 1 通过（`[ok] window title: 前台增效器`）；步骤 2 在 `package.ps1:462` 被环境拦下，见 47.5 |
+
+### 47.5 SelfTest exit 1 的两处**既有**障碍（本轮实测复现，与本版产物无关）
+
+**障碍 A：`交付目录路径 + ShellExecute 启动` 被环境拦截（ERROR_CANCELLED）**
+
+现象：`Start-Process` 启动交付目录下的 exe 报「操作被取消」。交叉实验（本轮全部实测）：
+
+| 实验 | 内容 | 结果 |
+|---|---|---|
+| A | `「交付目录」\ForegroundBooster.exe`，`Start-Process` | **FAILED**（ERROR_CANCELLED，与 SelfTest 步骤 2 同一行同一因） |
+| B | **同一字节** exe 拷到 `「临时目录」\`，`Start-Process` | **OK**（pid 41628，窗口标题「前台增效器」，`MainWindowHandle=10818834`） |
+| C2 | 交付目录 exe，`.NET ProcessStartInfo(UseShellExecute=false)` | **OK**（pid 30324，窗口标题「前台增效器」） |
+| — | SelfTest 步骤 1（空目录 `「临时目录」`，`Start-Process`） | **OK**（`[ok] window title: 前台增效器`） |
+
+结论：拦截只发生在「**交付目录路径 + ShellExecute 启动**」这一组合上 —— 同一字节的 exe 换目录（B）或换启动方式（C2）都能正常起窗口。**不是 v1.2.23 产物的问题**（该 exe 在部署位 `「部署目录」\` 启动正常，见 47.7）。环境侧未做任何改动（安全软件配置超出本任务范围）。B/C2 的临时目录与实例**均已清理**。
+
+**障碍 B：`package.ps1` 既有缺口——点按钮撞上启动冷却期**
+
+`Find-PowerButton`（`package.ps1:303-329`）只等"最宽的按钮出现"、**不等它变为可用**，返回后立刻 `$invoke.Invoke()`（`:471-473`）。而主按钮有 **5 秒启动冷却期**；本轮实测冷却在 **8,928 ms** 才解除。`package.ps1` **未修改**（改它会动到本轮写域之外的构建工具；该缺口是 v1.2.3 引入冷却期后遗留的，与本次改动无关）。
+
+### 47.6 等价验证（手工复现同一组断言，**exit 0**）
+
+对**与交付 exe 同字节**的副本（`「临时目录」\ForegroundBooster.exe`，SHA256 与交付目录完全一致，`FileVersion 1.2.23.0`）运行既有手工脚本 `docs\_t6-backup\t6-selftest-manual.ps1`（三步与 SelfTest 相同，唯一差异是**等待按钮变为可用**）：
+
+```text
+helper pid 3416 priority before: Normal
+power button enabled at 8928 ms (cooldown released); name='已开启 · 标准档 · 点击关闭并恢复'
+clicked the power button
+log line: 2026-12-03T20:35:36.056Z [INFO] event=engine-initial-apply rows=44 decisions=307
+helper priority while on: Idle
+log line: 2026-12-03T20:35:57.668Z [INFO] event=startup-recovery stale=2 restored=508
+helper priority after restart: Normal
+---
+helper_priority_before=Normal  helper_priority_while_on=Idle  helper_priority_after_recovery=Normal
+enumerated_decisions=307   rows=44   processes_visible_to_shell=307
+```
+
+判定：两条断言行（`event=engine-initial-apply`、`event=startup-recovery`）**全部命中**，helper 优先级 `Normal → Idle → Normal` 完整往返（强杀自愈有效），`decisions=307` 与 shell 可见进程数一致（说明没落进沙箱）。验证用的实例与 helper 在脚本 `finally` 里已全部停止，临时目录已删除。
+
+### 47.7 部署
+
+| 项 | 值 |
+|---|---|
+| 部署路径 | `「部署目录」\ForegroundBooster.exe` |
+| FileVersion | **1.2.23.0**（ProductVersion `1.2.23+32d19f64551f3a7aab70b4f59c1064a118528e28`） |
+| 大小 | 163,379,708 字节（`2026-12-04 04:33:32`） |
+| SHA256 | `e0aa5fb9db73e3030c93474a4cfa870e9628029d9b59309b8987ebd023475b1e`，与交付目录、`SHA256.txt` **三处一致** |
+| 旧版备份 | `ForegroundBooster.exe.bak-1223`（163,187,196 字节，SHA256 `3c488f835cde964a773e4d9e141ebe5141361bbd43b746c5bd87f23c4641a3a3` 复核一致）+ `SHA256.txt.bak-1223` + `如何运行.txt.bak-1223`（均为**另存**，旧文件一个未删） |
+| 停掉的旧实例 | pid **18344**，`「部署目录」\ForegroundBooster.exe --autostart`（12-02 23:51:14 启动 → 12-04 04:34:05 停止，TerminateProcess）。**停前已核对：全机该进程名只有这一个、路径逐字等于部署位**（另一位置的实例会在覆盖 exe 时被误判为"用户实例"，故先做此检查） |
+| 覆盖后启动验证 | pid **39816**（`--autostart` 托盘模式，不弹窗口），启动日志逐行：`event=app-launch launch=autostart version=1.2.23` → `event=app-start version=1.2.23 elevated=True logLevel=Info` → `event=autostart-task-repaired scope=admin exe=「部署目录」\ForegroundBooster.exe` → `event=recover-scan files=1814 closed-skipped=1810 parsed=4 elapsedMs=138` → `event=startup-recovery stale=0 restored=0` → **`event=memclean-after-game-watch state=on afterGameDelayMinutes=10 afterGameMinIntervalMinutes=30 profile=conservative standby=low-priority`**（本版新增的事件驱动清理监视器已上线）→ `event=engine-start session=20261204-043619-39816-1d662083 tier=Standard trigger=auto-resume:lastrun scope=all` → `event=auto-resume result=on` |
+
+关于 47.7 两处进程的说明（如实）：
+
+- 旧实例是**强杀**（该程序没有命令行退出开关，关窗=隐藏到托盘），因此它留下的未封口会话由**新版启动时的自愈**接管：47.6 的等价验证第 3 步实测到 `event=startup-recovery stale=2 restored=508`（2 个未收尾会话 = 用户的旧实例 + 我的验证实例；508 条改动已回滚），随后新实例再按记忆恢复运行（`auto-resume result=on`）——与用户停掉前的状态（`engineEnabled=true` / 标准档 / `--autostart`）**一致**。
+- 结束时**没有留下孤儿实例**：验证用的实例、helper、临时目录均已清理；当前保留运行的那个 pid 39816 不是孤儿，它是用户原本就在运行的那一份（原状恢复），若不需要，托盘右键「退出并恢复」即可停止。
+
+### 47.8 交付目录四件复核（`「交付目录」\`）
+
+| 文件 | 大小 | 时间戳 | SHA256 |
+|---|---|---|---|
+| `ForegroundBooster.exe` | 163,379,708 | 2026-12-04 04:33:32 | `e0aa5fb9db73e3030c93474a4cfa870e9628029d9b59309b8987ebd023475b1e` |
+| `ForegroundBooster-portable-win-x64.zip` | 65,706,340 | 2026-12-04 04:33:40 | `98d30aab40d1e78a865cf58d2caad2879a0cdfa999f86a2d3410d58157730b91` |
+| `SHA256.txt` | 89 | 2026-12-04 04:33:33 | 内容 = exe 实测哈希（**一致**） |
+| `如何运行.txt` | 22,169 | 2026-12-04 04:31:58 | 首行为 v1.2.23，含第 27 节新增说明 |
+
+zip 内含三件且大小与源文件逐字节一致：`ForegroundBooster.exe` 163,379,708 / `SHA256.txt` 89 / `如何运行.txt` 22,169。
+
+### 47.9 远端与工作树（未推送，未提交）
+
+```text
+git log --oneline -1   → 32d19f6 gitignore: exclude internal collaboration notes
+git rev-parse HEAD     → 32d19f64551f3a7aab70b4f59c1064a118528e28
+git rev-parse origin/main → 32d19f64551f3a7aab70b4f59c1064a118528e28   （同一个）
+git tag                → v1.2.22（既有，本轮未新建 tag）
+git reflog -1          → 32d19f6 HEAD@{0}: commit: gitignore: exclude internal collaboration notes
+```
+
+- 本次**没有** commit、**没有** push、**没有**建 tag、**没有**动远端（与用户 2026-12-04 的裁决一致：先本机交付，用几天再上传）。
+- 工作树：原有的 **34 项未提交改动一项未回退**，本轮又新增 **8 项**（3 个 csproj 升版 + 5 个文档同步），`git status --porcelain` 现为 **42 项**。
+- 本轮**未改** `src\` 下的任何逻辑代码（只改版本属性与文档）。
+
+---
+
+# v1.2.24 本轮新增用例（48）
+
+## 48. 手动激进档力度对齐 + 释放量统计口径修正的发布：升版 + 打包三连 + 部署 + 交付（v1.2.24 新增）
+
+执行者：R2 发布交付（devops-engineer）。任务书要点：**不 push、不建远端 tag、不动远端**；工作树的 45 项未提交改动是本次发布内容，一项不得回退。
+
+### 48.1 版本号与文档改动
+
+| 项 | 值 |
+|---|---|
+| 版本号 | `src\Fb.App\Fb.App.csproj:20-22`（`Version` / `AssemblyVersion` / `FileVersion`）、`src\Fb.Core\Fb.Core.csproj:12-13`、`src\Fb.Cli\Fb.Cli.csproj:13-14` —— 全部 `1.2.24` / `1.2.24.0` |
+| `docs\CHANGELOG.md` | 新增 v1.2.24 段落（7 小节：激进档清工作集改走全局命令 / 新增注册表缓存步骤 / 释放量口径修正 / 真机实测 / 验证 / 未做项 / 交付表）；第 7 行原文明写「**这两项只作用于手动激进档。保守档与所有自动路径（定时间隔轮、阈值轮、全屏结束后那一次、CLI `--scheduled`）逐字未变**」 |
+| `docs\TEST-MATRIX.md` | 标题与头部改 v1.2.24、测试时间追加、执行者追加 R2、新增 v1.2.24 变更影响面、本用例 48、统计改 48 条（通过 39 / 未执行 8 / 不通过 0） |
+| `README.md` | 版本行 `v1.2.24 ｜ 测试 246/246`；内存清理段重写（流水线改为「保守 5 步 / 手动激进 6 步」、手动激进档补「一条全局命令清空所有进程的工作集」、新增一行说明「已回收工作集 = 全局段 + 逐进程段」）；构建命令注释 227 → 246 |
+| `docs\USER-GUIDE.md` | 手动清理段补全局清空工作集 / 注册表缓存 / 共 6 步 / 数字口径；清理过程段改「保守 5 步、手动激进档 6 步」 |
+| `docs\how-to-run.txt` | 首行 v1.2.24；第 3 节内存清理段同步；新增第 28 节（v1.2.24 行为变化，含「自动清理一个字都没变」与需管理员的三步） |
+| 未改 | `src\` 下任何逻辑代码（本轮只改版本属性与文档）；未新增/删除任何文件 |
+
+### 48.2 单元测试与构建（本机原始输出）
+
+| 命令 | 退出码 | 关键输出 |
+|---|---|---|
+| `build.ps1 -Target Test` | **0** | `Fb.Tests - dependency-free console runner (246 tests)` → `246/246 passed, 0 failed.` → `RESULT: PASS` → `[build.ps1] Test completed OK`（v1.2.23 的 227 条一条未删，新增 19 条） |
+| `build.ps1 -Target Build` | **0** | `已成功生成。 0 个警告 0 个错误` → `[build.ps1] Build completed OK` |
+
+### 48.3 Publish（`package.ps1 -Target Publish -DeliveryDir "「交付目录」"`）
+
+退出码 **0**。sdk `8.0.428`；`publish took 75.6 s`；`sha256 : ed9c12ea2754eea4e4f725e84bd5470b214bd7cc04d640f2f01166916ce35d07`；
+
+```text
+exe size        : 155.8 MB (163400188 bytes)
+exe timestamp   : 2026-12-04 05:21:28
+zip size        : 62.7 MB
+```
+
+内置 Verify 五项全 `[ok]`（exe / 交付目录只有一个 exe / SHA256 与 `SHA256.txt` 一致 / zip / `如何运行.txt`），`[package.ps1] Verify: all checks passed`。
+
+### 48.4 Verify（独立复跑，`package.ps1 -Target Verify -DeliveryDir "「交付目录」"`）
+
+退出码 **0**：
+
+```text
+[ok] 「交付目录」\ForegroundBooster.exe  155.8 MB (163400188 bytes)
+[ok] exactly one .exe in the delivery folder
+[ok] SHA256 matches SHA256.txt (ed9c12ea2754eea4e4f725e84bd5470b214bd7cc04d640f2f01166916ce35d07)
+[ok] portable zip present
+[ok] 如何运行.txt present
+[package.ps1] Verify: all checks passed
+```
+
+### 48.5 SelfTest —— **exit 1，既有环境障碍（与 v1.2.3 起完全一致，未伪造通过）**
+
+命令：`package.ps1 -Target SelfTest -DeliveryDir "「交付目录」"`。原始输出：
+
+```text
+== SelfTest: 「交付目录」\ForegroundBooster.exe
+processes visible to this shell : 303
+
+== 1) self-contained run from an empty folder
+folder : 「临时目录」
+files  : 1
+[ok] window title: 前台增效器
+
+== 2) process visibility (engine scoped to one notepad we started)
+helper pid 39612 priority before: Normal
+(config.json restored to its previous content)
+
+powershell : Start-Process : This command cannot be run due to the error: The operation was canceled by the user.
+At 「工作目录」\ForegroundBooster\package.ps1:462 char:16
++         $app = Start-Process -FilePath $ExePath -PassThru
+SELFTEST_EXIT=1
+```
+
+- **步骤 1 通过**：本次交付 exe 的清洁目录副本（`「临时目录」\`，空目录 + 无 .NET 的 PATH）正常启动并出窗口，标题 `前台增效器`；启动日志 `event=app-start version=1.2.24 elevated=True ... launch=manual`。
+- **步骤 2 失败点**：`package.ps1:462` 用 `Start-Process`（ShellExecute / Shell API）启动**交付目录**的 exe 时被环境拦，报 `The operation was canceled by the user.`（= `ERROR_CANCELLED`）。**自 v1.2.3 起的既有现象，与本次产物无关**（上一轮已由三类交叉实验定位）。
+- **本轮独立佐证（C 类交叉实验）**：对**同一字节**的交付目录 exe 改用 `UseShellExecute = $false`（CreateProcess 路径）启动 ——
+
+```text
+Start() ok -> pid=37780
+alive=True  title='前台增效器'  hwnd=12784518
+```
+
+即：**交付目录路径本身不是问题，产物也不是问题；被拦的只是「交付目录 + ShellExecute」这一组合**。B 类对照（同字节副本换到 `D:\`）本轮由 SelfTest 步骤 1 自动复现（同一份 v1.2.24 交付 exe）。结论与上一轮一致。实验实例已停止，环境侧未做任何改动（安全软件配置超出本任务范围）。
+
+### 48.6 部署（`「部署目录」\`）
+
+| 项 | 值 |
+|---|---|
+| 覆盖前备份（另存，原件不删） | `ForegroundBooster.exe.bak-1224`（163,379,708 字节，`FileVersion 1.2.23.0`）、`SHA256.txt.bak-1224`（89）、`如何运行.txt.bak-1224`（22,169） |
+| 覆盖后 | `ForegroundBooster.exe` 163,400,188 字节、`SHA256.txt`、`如何运行.txt` 23,746 字节 |
+| 部署位 exe 版本资源 | **`FileVersion = 1.2.24.0`**，`ProductVersion = 1.2.24+32d19f64551f3a7aab70b4f59c1064a118528e28` |
+| 部署位 SHA256 复核 | 实算 `ed9c12ea2754eea4e4f725e84bd5470b214bd7cc04d640f2f01166916ce35d07` == `SHA256.txt` 记录值（**一致**） |
+| 既有备份链 | `.bak-1221` / `.bak-1223` 三件均**原样保留**，一项未删 |
+
+**关于本机实例（如实）**：本任务**没有终止任何进程**。核实阶段（05:17:48）部署位运行中的是 pid **32460**（`「部署目录」\ForegroundBooster.exe`，无参数，`launch=manual`）；**1 秒后该实例由用户自己退出** —— 日志 `fb-20261204-007.log` 末两行：
+
+```text
+2026-12-03T21:17:47.911Z [INFO] event=engine-stop reason=app-exit restored=269 residual=3
+2026-12-03T21:17:49.355Z [INFO] event=app-exit reason=user-exit-and-restore
+```
+
+即用户点了托盘「退出并恢复」。因此覆盖 exe 时**没有在运行的实例**，无需停进程。
+
+### 48.7 覆盖后启动验证与收尾
+
+启动方式用 `Start-Process`（ShellExecute，等效用户双击）：
+
+```text
+Start-Process ok -> pid=25016
+alive=True  title='前台增效器'  hwnd=11408654
+log: fb-20261204-010.log
+event=app-start version=1.2.24 elevated=True fbElevated=- logLevel=Info launch=manual
+event=tray-ready
+event=hotkey-registered gesture=Ctrl+Alt+Shift+R
+event=autostart-task-repaired scope=admin exe=「部署目录」\ForegroundBooster.exe
+event=auto-resume scheduled delaySec=3 tier=Standard
+event=startup-done engine=stopped rememberedEnabled=true rememberedTier=Standard
+event=recover-scan files=2126 closed-skipped=2122 parsed=4 elapsedMs=202
+stopped pid 25016
+```
+
+- 部署位 exe **能正常启动**（窗口 + 托盘就绪 + 热键注册 + 计划任务复核指向部署位）。
+- 在 `auto-resume` 的 3 秒延迟内停止，**引擎从未启动**，因此本次验证**没有产生任何系统改动**。
+- **收尾后无残留实例**（`Get-Process ForegroundBooster` 为空），不占用 `Local\ForegroundBooster.Ui` 单实例锁。
+- 用户当前状态 = **未运行**（用户自己 05:17:49 退出并恢复）；本任务**没有**用 `--autostart` 或任何方式重新拉起常驻实例。
+
+**交叉实验实例的残留处置（如实，含一处未完全定性项）**：48.5 的 C 类实验实例（pid 37780，从交付目录启动，运行约 14 秒）产生了一个会话 `20261204-052234-37780-9620f7c8`（419 条改动）。用项目自带自愈路径回滚：
+
+| 步骤 | 结果 |
+|---|---|
+| `Fb.Cli recover --stale`（第 1 次） | `total restored 360, skipped-changed 41, skipped-gone 0, failed 3` → **exit 1**；末尾 `session ...37780...: appended session-closed` |
+| `Fb.Cli recover --stale`（第 2 次） | `scanned sessions=0 stale=0 recovered=0 skippedLive=0 unreadable=0` / `total restored 0 ... failed 0` → **exit 0** |
+| 未封口会话统计 | **0 / 2126 个** session 文件（全部带 `session-closed`） |
+| `Fb.Cli verify --session 20261204-052234-37780-9620f7c8` | `total 419 / restored 400 / residual 18 / skippedChanged 1 / unusable 0` → exit 1；18 项 = **15 项 IoPriority** + **3 项 PowerThrottling**（msedge），涉及 18 个**仍存活**进程（QQ / WeChatAppEx / msedge / DeepSeek Harness / dotnet / conhost 等） |
+| 独立实测复核 | 用 `NtQueryInformationProcess(33)` 直接读这 15 个 pid 的 IoPriority：**当前值均为 3，等于该会话记录里的 `before` 值**（即已回到改动前）；另行 `NtSetInformationProcess` 写回返回 `0xC0000061`（STATUS_PRIVILEGE_NOT_HELD），说明该路径下无需/不能写 |
+
+**未完全定性项（不隐瞒）**：`verify` 报的 18 项 residual 与上述直接实测（15 项 IoPriority 当前 == before）**口径不一致**，原因未定性（可能是两次读取之间的时间差、或该字段的动态调整）。同一现象在**用户自己的那次运行**里也存在（见 48.6 的 `restored=269 residual=3`），即「部分进程属性回滚不回去」对本项目是既有边界。**该 18 项与发布产物无关**（产物本身未被执行、交付目录 exe 的字节与服务过的部署位 exe 同源）。
+
+**既知副作用复现（F10 测试污染）**：本轮 `-Target Test` 向真实 `sessions\` 写了 8 个门禁碎片会话（pid 38856，`trigger=cli-memclean` / `trigger=scheduled-gate`）。这与 `CHANGELOG` v1.2.23 起的「测试污染 F10」记录一致，属既知项，不影响产品运行。
+
+### 48.8 交付目录四件复核（`「交付目录」\`）
+
+| 文件 | 大小 | SHA256 |
+|---|---|---|
+| `ForegroundBooster.exe` | 163,400,188 | `ed9c12ea2754eea4e4f725e84bd5470b214bd7cc04d640f2f01166916ce35d07` |
+| `ForegroundBooster-portable-win-x64.zip` | 65,723,682 | （zip 内含 exe / `SHA256.txt` / `如何运行.txt` 三件） |
+| `SHA256.txt` | 89 | 内容 = exe 实测哈希（`Get-FileHash` **一致**） |
+| `如何运行.txt` | 23,746 | 首行为 v1.2.24，含第 28 节新增说明 |
+
+### 48.9 远端与工作树（未推送，未提交）
+
+```text
+git rev-parse HEAD        → 32d19f64551f3a7aab70b4f59c1064a118528e28
+git rev-parse origin/main → 32d19f64551f3a7aab70b4f59c1064a118528e28   （同一个）
+git rev-parse --abbrev-ref HEAD → main
+git tag                   → v1.2.22（既有；本轮未新建 tag）
+git status --porcelain | wc -l → 45
+```
+
+- 本次**没有** commit、**没有** push、**没有**建 tag、**没有**动远端（与用户 2026-12-04 的裁决一致：先本机交付，用几天再上传）。
+- 工作树仍是 **45 项未提交改动，一项未回退**（本轮改动的 8 个文件本就在这 45 项内：3 个 csproj + `README.md` + `docs\CHANGELOG.md` + `docs\TEST-MATRIX.md` + `docs\USER-GUIDE.md` + `docs\how-to-run.txt`）。
+- 本轮**未改** `src\` 下的任何逻辑代码（只改版本属性与文档）。
+
+---
+
+# v1.2.25 本轮新增用例（49）
+
+## 49. 应用图标 + 手动清理频繁提醒 + CPU 拓扑白名单的发布：升版 + 打包三连 + 部署 + 交付（v1.2.25 新增）
+
+执行者：R3 发布交付（devops-engineer）。任务书要点：**不 push、不建远端 tag、不动远端**；工作树的 68 项未提交改动是本次发布内容，一项不得回退。
+
+### 49.1 版本号与文档改动
+
+| 项 | 值 |
+|---|---|
+| 版本号 | `src\Fb.App\Fb.App.csproj:24-26`（`Version` / `AssemblyVersion` / `FileVersion`）、`src\Fb.Core\Fb.Core.csproj:12-13`、`src\Fb.Cli\Fb.Cli.csproj:13-14` —— 全部 `1.2.25` / `1.2.25.0`（逐行 `Select-String` 复核） |
+| `docs\CHANGELOG.md` | 新增 v1.2.25 段落（8 小节：应用图标 / 手动清理频繁提醒 / CPU 拓扑白名单 / **推翻 PLAN §3.1** / 真机实测 / 验证 / 未做项 / 交付表），含 287/287、P/E 拓扑实测、亲和性 `0xFFFF→0x1→0xFFFF` 往返、提醒对比度 5.94:1 / 7.05:1 |
+| `docs\TEST-MATRIX.md` | 标题与头部改 v1.2.25、测试时间追加、执行者追加 R3、新增 v1.2.25 变更影响面、本用例 49、统计改 49 条（通过 40 / 未执行 8 / 不通过 0） |
+| `README.md` | 版本行 `v1.2.25 ｜ 测试 287/287`；界面导航表 CPU 拓扑行改「可为指定程序设定核心 + 效率模式」；内存清理段新增「手动清理点太勤会收到一条提醒」；新增「CPU 拓扑白名单」特性段（含「推翻早期禁令」的原因）；构建命令注释 246 → 287；**删掉已失真的已知限制「CPU 拓扑页是只读的，不写处理器亲和性」**，改为「只动白名单里逐条指定的程序」+ 新增「托盘图标尚未统一」 |
+| `docs\USER-GUIDE.md` | §3 手动清理段新增提醒说明（含逐字文案与判据理由）；**§5 标题由「CPU 拓扑页（只读）」改为可写白名单**，正文重写（运行核心 / 效率模式 / 优先于档位 / 退出恢复 / 不做维持 / 越界不静默截断 / 界面五个快捷按钮与「已选 N/M」） |
+| `docs\how-to-run.txt` | 首行 v1.2.25；第 3 节 CPU 拓扑行改写（原句表述「把后台程序塞进能效核」的写入开关，措辞为旧一套术语，**已失真** —— 该开关在 T14 中已被移除，现行为「如实告知 Process Lasso 冲突、不自动关闭任何开关」，`CpuPanelView.xaml:362` 注释与 `CpuPanelViewModel.cs:60` 文案为证）；第 3 节内存清理段补一句；新增第 29 节（v1.2.25 新增内容 + 两点如实说明） |
+| 未改 | `src\` 下任何逻辑代码（本轮只改版本属性与文档）；未新增/删除任何文件；非本轮文档**未触碰**（`docs\_t6-backup\` 下的历史备份一律未动） |
+
+### 49.2 单元测试与构建（本机原始输出）
+
+| 命令 | 退出码 | 关键输出 |
+|---|---|---|
+| `build.ps1 -Target Test` | **0** | `Fb.Tests - dependency-free console runner (287 tests)` → `287/287 passed, 0 failed.` → `RESULT: PASS` → `[build.ps1] Test completed OK` |
+| `build.ps1 -Target Build` | **0** | `已成功生成。 0 个警告 0 个错误` → `[build.ps1] Build completed OK` |
+
+**用例增量（逐个数 `[Test]` 属性核对，与 runner 自报一致）**：v1.2.24 基线 **246** → 提醒（`ManualCleanReminderTests.cs` **11** 条）→ **257** → CPU 拓扑白名单（`CpuRuleTests.cs` 22 + `CpuTopologyGroupTests.cs` 8 = **30** 条）→ **287**。工作树 19 个测试文件里 `[Test]` 方法合计 **287**，与运行时输出逐一吻合。图标是资源接线，无单测。
+
+### 49.3 Publish（`package.ps1 -Target Publish -DeliveryDir "「交付目录」"`）
+
+退出码 **0**。sdk `8.0.428`；`publish took 73.2 s`；`sha256 : 41259a28dc57da66ab0c320d6c0d4c13d9b118ce1db1712599317313f29fed0c`。
+
+```text
+exe size        : 156.2 MB (163752444 bytes)
+exe timestamp   : 2026-12-04 12:06:15
+zip size        : 62.8 MB
+```
+
+内置 Verify 五项全 `[ok]`（exe / 交付目录只有一个 exe / SHA256 与 `SHA256.txt` 一致 / zip / `如何运行.txt`），`[package.ps1] Verify: all checks passed`。
+
+### 49.4 Verify（独立复跑，`package.ps1 -Target Verify -DeliveryDir "「交付目录」"`）
+
+退出码 **0**：
+
+```text
+[ok] 「交付目录」\ForegroundBooster.exe  156.2 MB (163752444 bytes)
+[ok] exactly one .exe in the delivery folder
+[ok] SHA256 matches SHA256.txt (41259a28dc57da66ab0c320d6c0d4c13d9b118ce1db1712599317313f29fed0c)
+[ok] portable zip present
+[ok] 如何运行.txt present
+[package.ps1] Verify: all checks passed
+```
+
+### 49.5 SelfTest —— **exit 1，两次失败原因不同，均与产物无关（未伪造通过、未改断言、未跳过步骤）**
+
+**(a) 标准调用（交付目录）**：`package.ps1 -Target SelfTest -DeliveryDir "「交付目录」"` → exit **1**
+
+```text
+== SelfTest: 「交付目录」\ForegroundBooster.exe
+processes visible to this shell : 318
+
+== 1) self-contained run from an empty folder
+folder : 「临时目录」
+files  : 1
+[ok] window title: 前台增效器
+
+== 2) process visibility (engine scoped to one notepad we started)
+helper pid 12876 priority before: Normal
+(config.json restored to its previous content)
+```
+
+原始错误（stderr）：
+
+```text
+Start-Process : This command cannot be run due to the error: The operation was canceled by the user.
+At 「工作目录」\ForegroundBooster\package.ps1:462 char:16
++         $app = Start-Process -FilePath $ExePath -PassThru
+```
+
+**这正是任务书预警的既有环境障碍**（自 v1.2.3 起，与产物无关）：交付目录路径下 `ShellExecute` 启动被拦（`ERROR_CANCELLED`）。**步骤 1 通过**（空目录 + 无 .NET 的 PATH 下正常启动并出窗口，标题 `前台增效器`），脚本的 `finally` 已恢复 `config.json`。
+
+**(b) 同字节副本（`-ExePath`，脚本自带参数，非改断言）**：把交付 exe 复制到 `「临时目录」\`（`SHA256` 与交付目录**逐字节相同**：`41259a28…fed0c`），再跑 `-Target SelfTest -ExePath "「临时目录」\ForegroundBooster.exe"` → exit **1**，但**走得更远**：
+
+```text
+== 2) process visibility (engine scoped to one notepad we started)
+helper pid 21444 priority before: Normal
+shot   : 「工作目录」\ForegroundBooster\docs\screenshots\t6-delivery-run.png
+```
+
+原始错误（stderr）：
+
+```text
+「工作目录」\ForegroundBooster\package.ps1 : Exception calling "Invoke" with "0" argument(s): "Unrecognized error."
+FullyQualifiedErrorId : ElementNotEnabledException,package.ps1
+```
+
+即：**同一份 exe 在 `D:\` 下用 `ShellExecute` 启动成功、出窗口、截到了图**；失败点在**点击电源按钮** —— `ElementNotEnabledException`（按钮被禁用）。
+
+**(c) 受控诊断（定位 (b) 的失败点，脚本 `「工作目录」\_r3-affinity-probe.ps1`，手法与 SelfTest 步骤 2 相同，唯一差别是点击前先越过启动冷却期）**：
+
+```text
+PROBE app pid=15408 launched=12:08:49.913
+PROBE window seen at 12:08:51.191 (+1282 ms after launch)
+PROBE buttons found = 4
+PROBE   button name='准备中 · 6 秒' width=1085 enabled=False
+PROBE   button name='立即恢复全部' width=228 enabled=False
+PROBE   button name='暂停 30 分钟' width=196 enabled=False
+PROBE   button name='恢复运行' width=158 enabled=False
+PROBE widest button = '准备中 · 6 秒' width=1085 enabled=False
+PROBE early-click: THREW ElementNotEnabledException: Unrecognized error.
+PROBE after-cooldown widest enabled = True (name='已开启 · 标准档 · 点击关闭并恢复' auraWidth=1085)
+PROBE clicked at 12:08:55.541
+PROBE engine-initial-apply appeared = True
+PROBE   2026-12-04T04:08:54.207Z [INFO] event=engine-start session=20261204-120854-15408-309e7656 tier=Standard trigger=auto-resume:lastrun scope=1pids
+PROBE   2026-12-04T04:08:54.654Z [INFO] event=engine-initial-apply rows=44 decisions=316
+PROBE helper pid=36036 priority_after=Idle (before=Normal)
+PROBE remaining ForegroundBooster processes = 0
+```
+
+**判断（可复现、逐条有据）**：
+
+1. 窗口在启动后 **+1282 ms** 出现，此时 4 个按钮**全部 `enabled=False`**，最宽的那个（= 引擎大开关，判据 `width ≥ 200`）文案是 **`准备中 · 6 秒`** —— 即程序正处于**启动冷却期**（v1.2.3 起的既有设计，见用例 22）。
+2. `Find-PowerButton` 只按「最宽」挑按钮、**不检查 `IsEnabled`**，返回后立刻 `Invoke()` → 落在冷却期内 → 抛 `ElementNotEnabledException`，**与 (b) 的报错逐字相同**。
+3. 越过冷却期后，同一份 exe：按钮变 `已开启 · 标准档 · 点击关闭并恢复` 且 `enabled=True`，点击成功，日志出现 `event=engine-initial-apply rows=44 decisions=316`，受控 helper 的优先级 `Normal → Idle` —— **引擎按预期工作**。
+4. 因此 **SelfTest 步骤 2/3 的失败不是产物缺陷**：(a) 是安全软件对「交付目录 + ShellExecute」的既有拦截（更早一步就失败，根本走不到点击）；(b) 是 SelfTest 自身的**时序竞态**（点击早于启动冷却期结束）。两者都与 v1.2.25 的三项改动无关。
+5. **未做任何"让它通过"的处理**：没有改 `package.ps1` 的断言、没有跳过步骤、没有放宽判据。`docs\screenshots\t6-delivery-run.png` 是本轮 SelfTest/诊断真实产出的窗口截图（被脚本覆盖写入）。
+
+**如实说明**：诊断脚本在「点击关闭并恢复」后读到的 helper 优先级仍为 `Idle`（4 秒内未回到 `Normal`），随后实例即被强杀，**该点未定性**，属本轮未完全验证项（与本版三项改动无关）。
+
+**另发现一处既有缺陷（本轮观察，**未修**，不在本任务范围）**：SelfTest 的 helper 清理在 Windows 11 上不可靠。`Start-Process notepad.exe` 返回的 pid 是**应用执行别名启动器**，真正的 Notepad 是打包应用进程（`C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_*`）。本轮实测：脚本报告 `helper pid 12876`，而真实进程是 **16368**，其 `ParentProcessId` 恰为 12876 —— `Stop-App` 只杀掉了启动器，真实的空文档 Notepad（标题「无标题 - Notepad」）一直残留到测试结束之后。本轮已人工关闭该残留（`CloseMainWindow` 无效 → `Stop-Process`），收尾后 `notepad` 进程数 = **0**。此问题属 `package.ps1` 既有实现，**与 v1.2.25 产物无关**，本任务红线（不改断言、不跳步骤）下未做修改，仅如实记录。
+
+### 49.6 部署（`「部署目录」\`）与资源验证
+
+**停掉的进程（如实报告）**：部署前该目录下有一个正在运行的实例 —— **pid 39592**，`「部署目录」\ForegroundBooster.exe`，启动于 **05:28:57**（用户自己启动，日志 `launch=manual`），引擎处于运行中（Standard 档，会话 `20261204-052902-39592-7d8785fd`）。**确认它就是部署位实例**（`ExecutablePath` 逐字比对），终止前全机仅此 1 个 `ForegroundBooster.exe`，**未误杀任何其他位置的实例**。
+
+- 终止**之前**先用项目自带全局热键 `Ctrl+Alt+Shift+R` 触发优雅恢复（日志实录：`event=hotkey-pressed gesture=Ctrl+Alt+Shift+R` → `event=engine-stop reason=emergency-hotkey restored=685 residual=10`），即**用户实例已把系统改动回滚**，再终止进程；不存在「系统上留着未回滚改动」的窗口。
+- 备份：三件先另存 `.bak-1225`（`ForegroundBooster.exe.bak-1225` = 163,400,188 字节、`SHA256.txt.bak-1225`、`如何运行.txt.bak-1225` = 23,746 字节），再覆盖为 v1.2.25。
+
+| 验证项 | 结果 |
+|---|---|
+| 部署位 `FileVersion` | **`1.2.25.0`**，`ProductVersion = 1.2.25+32d19f64551f3a7aab70b4f59c1064a118528e28` |
+| 部署位 exe 大小 | 163,752,444 字节（与交付目录同字节） |
+| SHA256 | 实算 `41259a28…fed0c` == `SHA256.txt` 记录 == 交付目录实测，**三者一致** |
+| **图标资源可提取** | `[System.Drawing.Icon]::ExtractAssociatedIcon(<部署位 exe>)` → **成功**，32×32、不透明像素 **1024**、中心像素 `ARGB=255,0,37,100`（深蓝指针） |
+| 图标对照（"修复有效"的直接证据） | 旧版备份 `.bak-1225` 同一 API 提取 → 中心像素 `ARGB=255,250,250,250`（**灰白 = Windows 默认占位图标**），且实质像素仅 768/1024；新版 1024/1024 全不透明，主色为 `#FFFFFF` 白盘 + `#4988F7` / `#3163BD` 蓝。放大 128×128 对照图存于 `「工作目录」\_r3-icon-old-1224.png` 与 `_r3-icon-new-1225.png`（肉眼可见：旧 = 白底方块灰线占位图，新 = 蓝底圆角方块 + 白盘 + 深蓝指针） |
+
+### 49.7 启动验证、`config.json` 兼容性与收尾
+
+```text
+2026-12-04T04:09:38.506Z [INFO] event=app-start version=1.2.25 elevated=True fbElevated=- logLevel=Info launch=manual
+2026-12-04T04:09:39.729Z [INFO] event=tray-ready
+2026-12-04T04:09:39.730Z [INFO] event=hotkey-registered gesture=Ctrl+Alt+Shift+R
+2026-12-04T04:09:39.806Z [INFO] event=autostart-task-repaired scope=admin exe=「部署目录」\ForegroundBooster.exe
+2026-12-04T04:09:39.808Z [INFO] event=startup-done engine=stopped rememberedEnabled=true rememberedTier=Standard
+2026-12-04T04:09:40.080Z [INFO] event=recover-scan files=2678 closed-skipped=2673 parsed=5 elapsedMs=272
+2026-12-04T04:09:40.154Z [INFO] event=startup-recovery stale=1 restored=0
+2026-12-04T04:09:42.837Z [INFO] event=engine-start session=20261204-120942-15660-ab46253b tier=Standard trigger=auto-resume:lastrun scope=all
+2026-12-04T04:09:42.846Z [INFO] event=auto-resume result=on
+2026-12-04T04:10:02.379Z [INFO] event=engine-initial-apply rows=624 decisions=314
+```
+
+- **版本正确**：`app-start version=1.2.25`；窗口标题 `前台增效器`；本会话日志**无任何 `[ERROR]` / `[WARN]` / `ex=` 命中**。
+- **`config.json` 缺 `cpuRules` 段的兼容性（本轮设计要点，专项核实）**：本轮所有测试与启动都在**一份没有 `cpuRules` 段的旧配置**上完成。启动后实测该文件的顶层段仍为 `otherModule, memClean, ui, powerScheme`（**仍无 `cpuRules`**：程序未因缺失该段报错、未崩、未改写文件），而引擎照常工作（`engine-initial-apply rows=624 decisions=314`）。测试侧亦有一条断言覆盖同一语义（`ConfigStoreLoadsEmptyWhenSectionMissingAndDoesNotTouchTheFile`）。**结论：旧配置缺段可正常加载，未发现异常**。
+- **用户记忆状态被保留**：`ui.engineEnabled=True`、`ui.engineTier=Standard`、`ui.autoSkipJitter=True`、`ui.themeMode=System`、`ui.logLevel=Info`；`auto-resume result=on` 即按用户上次的「引擎开 + 标准档」恢复运行 —— **等于把用户原有的运行状态恢复**（该实例现仍在运行：pid 15660，`「部署目录」\ForegroundBooster.exe`，`elevated=True`，托盘驻留）。
+- **自启通道自愈**：启动时 `event=autostart-task-repaired scope=admin exe=「部署目录」\…` 把计划任务 `ForegroundBooster-AutoStart`（`RunLevel=Highest`）的 `Execute` 从测试临时目录改回**部署位**。复核：`Execute = 「部署目录」\ForegroundBooster.exe`，`Arguments = --autostart`。
+- **孤儿实例检查（本项目踩过的坑）**：启动验证后实例数 **1**。另做了"第二次双击"实验：非 `--autostart` 的第二个实例**不写任何日志**（与任务书描述的现象一致），实测它按既有设计弹「前台增效器已经在运行（看系统托盘图标）」消息框并等待 —— 该行为来自 `App.xaml.cs:52-65`，而该文件与 `HEAD` **逐字节相同**（`git diff HEAD -- src/Fb.App/App.xaml.cs` 无输出），**与本轮三项改动无关**；已关闭该弹框实例，实例数回到 **1**，未留下任何孤儿。
+- 临时目录 `「临时目录」\` 与 SelfTest 自建的 `「临时目录」` 均已删除，`D:\` 下无残留。
+
+### 49.8 交付目录四件复核（`「交付目录」\`）
+
+| 文件 | 大小 | SHA256 |
+|---|---|---|
+| `ForegroundBooster.exe` | 163,752,444 | `41259a28dc57da66ab0c320d6c0d4c13d9b118ce1db1712599317313f29fed0c` |
+| `ForegroundBooster-portable-win-x64.zip` | 62.8 MB 级（zip 内含 exe / `SHA256.txt` / `如何运行.txt` 三件） | — |
+| `SHA256.txt` | 89 | 内容 = exe 实测哈希（`Get-FileHash` **一致**） |
+| `如何运行.txt` | 26,107 | 首行为 v1.2.25，含第 29 节新增说明 |
+
+### 49.9 远端与工作树（未推送，未提交）
+
+```text
+git rev-parse HEAD        → 32d19f64551f3a7aab70b4f59c1064a118528e28
+git rev-parse origin/main → 32d19f64551f3a7aab70b4f59c1064a118528e28   （同一个）
+git tag                   → v1.2.22（既有；本轮未新建 tag）
+git status --porcelain | wc -l → 68
+```
+
+- 本次**没有** commit、**没有** push、**没有**建 tag、**没有**动远端（与用户 2026-12-04 的裁决一致：先本机交付，用几天再上传）。
+- 工作树仍是 **68 项未提交改动，一项未回退**（本轮改动的 8 个文件本就在这 68 项内：3 个 csproj + `README.md` + `docs\CHANGELOG.md` + `docs\TEST-MATRIX.md` + `docs\USER-GUIDE.md` + `docs\how-to-run.txt`）。
+- 本轮**未改** `src\` 下的任何逻辑代码（只改版本属性与文档），**未新增/删除任何仓库文件**。
+
+---
+
+# v1.2.26 本轮新增用例（50）
+
+## 50. 核心选择器的术语与信息层级统一的发布：升版 + 打包三连 + 部署 + 交付（v1.2.26 新增）
+
+执行者：R4 发布交付（devops-engineer，agent `r4-release`）。任务书要点：**不 push、不建远端 tag、不动远端**；工作树的未提交改动是本次发布内容，一项不得回退；**不改 `src\` 下的逻辑代码**；**不伪造验证结果**。
+
+本版发布内容（T16 / T17 两轮修正的成果）：CPU 拓扑页核心选择器的**按钮文案**改到本项目自己的术语体系；分组的**信息层级**由「标题左 / 统计右」改为「标题行 + 统计次行」，SMT 状态改**徽标**；Core 层去掉「游戏」专用预设措辞；三份公开文档同步；项目内一份内部设计草案移出项目目录。
+
+### 50.1 版本号与文档改动
+
+| 项 | 值 |
+|---|---|
+| 版本号 | `src\Fb.App\Fb.App.csproj:24-26`（`Version` / `AssemblyVersion` / `FileVersion`）→ `1.2.26` / `1.2.26.0` / `1.2.26.0`；`src\Fb.Core\Fb.Core.csproj:12-13` → `1.2.26` / `1.2.26.0`；`src\Fb.Cli\Fb.Cli.csproj:14-15` → `1.2.26` / `1.2.26.0`（逐行 `grep` 复核；`Fb.Core` / `Fb.Cli` 原本无显式 `AssemblyVersion`，由 SDK 从 `Version` 推导，本次**未新增**该属性） |
+| `docs\CHANGELOG.md` | 新增 v1.2.26 段落（8 小节：按钮术语 / 分组信息层级 / Core 措辞 / 公开文档同步 / 内部草案移出 / 验证 / 未做项 / 交付表）。**对外口径为正面表述**：只讲「统一到本项目既有的性能核 / 能效核术语体系」，不写内部修正过程 |
+| `docs\TEST-MATRIX.md` | 标题改 v1.2.26 交付版；新增第 50 行（见下方 §50）；统计段改「通过 41 / 未执行 8 / 不通过 0（共 50 条）」；**§49 里的行号引用逐条复核仍准确**（`CpuPanelView.xaml:362` = 「与 Process Lasso 的关系（如实告知，不做自动关闭）」注释行、`CpuPanelViewModel.cs:60` = 检测到 Process Lasso 时的文案分支，两项均未被 T16/T17 移动） |
+| `README.md` | 第 7 行版本行 `v1.2.25` → **`v1.2.26`**；测试数与构建结论不变（287/287、0 警告 0 错误） |
+| `docs\USER-GUIDE.md` | §5 的五个按钮文案已是新术语（T17 完成）；本轮把**长期漂移的版本声明**同步：标题 `v1.2.0` → `v1.2.26`、适用对象「版本 1.2.0」→ `1.2.26`、§6.6「当前 `1.2.0`」→ `1.2.26` |
+| `docs\how-to-run.txt` | 首行 `v1.2.25` → **`v1.2.26`**；§3 按钮文案已是新术语（T17 完成）；**新增第 30 节**（本版变化：按钮术语、分组上下两行 + SMT 徽标、行为未变、测试仍 287） |
+| 未改 | `src\` 下任何逻辑代码（本轮只改版本属性与文档）；**未新增/删除任何仓库文件**；`docs\_t6-backup\` 等历史备份一律未动 |
+
+**术语落地的一致性复核**（只读检索，`src\` / `tests\` / `docs\` / `README.md`）：新术语 `只选性能核` / `只选能效核` / `每核留单线程` / `每核用满线程` 在 `CpuPanelView.xaml:150-159`（`Button.Content` 五处）、`CpuTopologyGroupTests.cs` 断言文案、`USER-GUIDE.md:133`、`how-to-run.txt:282` 均一致；同一批检索确认项目内**不再存在第二套核心类型称呼**（搜索已无其他同义写法命中）。Core 层「游戏专用」预设措辞亦已改为「指定程序」，`src\Fb.Core\Cpu\` 内相关表述 0 残留。
+
+### 50.2 单元测试与构建（本机原始输出）
+
+| 命令 | 退出码 | 关键输出 |
+|---|---|---|
+| `build.ps1 -Target Build` | **0** | `已成功生成。` / `0 个警告` / `0 个错误` → `[build.ps1] Build completed OK` |
+| `build.ps1 -Target Test` | **0** | `287/287 passed, 0 failed.` → `RESULT: PASS` → `[build.ps1] Test completed OK` |
+
+**用例数：287 → 287，一条未删、本轮未新增**（本轮只改措辞与排版，没有新逻辑）。`build.ps1 -Target Test` 的运行末段逐条 `PASS` 输出与 runner 自报一致，无 `FAIL` / `SKIP`。
+
+### 50.3 Publish（`package.ps1 -Target Publish -DeliveryDir "「交付目录」"`）
+
+退出码 **0**。`publish took 32.6 s`；`sha256 : 6e2c4b94b066c1b692a342293989c87141e7e4a1f7fbf6912d39f84676997fd8`。
+
+```text
+exe size        : 156.2 MB (163756540 bytes)
+exe timestamp   : 2026-12-04 12:33:38
+zip size        : 62.8 MB
+dist file count : 6
+```
+
+内置 Verify 五项全 `[ok]`（exe / 交付目录只有一个 exe / SHA256 与 `SHA256.txt` 一致 / zip / `如何运行.txt`），`[package.ps1] Verify: all checks passed`。
+
+### 50.4 Verify（独立复跑，`package.ps1 -Target Verify -DeliveryDir "「交付目录」"`）
+
+退出码 **0**：
+
+```text
+== verify 「交付目录」
+[ok] 「交付目录」\ForegroundBooster.exe  156.2 MB (163756540 bytes)
+[ok] exactly one .exe in the delivery folder
+[ok] SHA256 matches SHA256.txt (6e2c4b94b066c1b692a342293989c87141e7e4a1f7fbf6912d39f84676997fd8)
+[ok] portable zip present
+[ok] 如何运行.txt present
+[package.ps1] Verify: all checks passed
+```
+
+### 50.5 SelfTest —— **exit 1，既有环境障碍（与 v1.2.3 起完全一致，未伪造通过、未改断言、未跳过步骤）**
+
+**执行前置**：SelfTest 会启动交付目录的 exe，与正在运行的部署位实例抢同一个单实例锁（`Local\ForegroundBooster.Ui`），因此**先停部署位实例**（见 §50.6 的停进程记录），再跑 SelfTest。
+
+```text
+== SelfTest: 「交付目录」\ForegroundBooster.exe
+processes visible to this shell : 323
+
+== 1) self-contained run from an empty folder
+folder : 「临时目录」
+files  : 1
+[ok] window title: 前台增效器
+
+== 2) process visibility (engine scoped to one notepad we started)
+helper pid 7984 priority before: Normal
+(config.json restored to its previous content)
+SELFTEST_EXIT=1
+```
+
+原始错误（未加任何修饰）：
+
+```text
+powershell : Start-Process : This command cannot be run due to the error: The operation was canceled by the user.
+At 「工作目录」\ForegroundBooster\package.ps1:462 char:16
++         $app = Start-Process -FilePath $ExePath -PassThru
+```
+
+- **判断**：`The operation was canceled by the user` = `ERROR_CANCELLED`，发生在 `Start-Process`（ShellExecute / Shell API）**启动交付目录里的 exe**这一步。这是自 v1.2.3 起的**既有环境障碍**，与 v1.2.26 产物无关。
+- **本轮新增的交叉证据（加强，不是替代）**：同一份字节的 exe，用 `ProcessStartInfo { UseShellExecute = false }` 在**同一条交付目录路径**（`「交付目录」\ForegroundBooster.exe`）启动 → **成功**，pid `48240`、`MainWindowTitle = 前台增效器`、`Responding = True`，日志实录 `event=app-start version=1.2.26`。**结论：障碍在 `Start-Process` 这一路径组合上，不在 exe 本身。**该实例随后用全局热键 `Ctrl+Alt+Shift+R` 优雅恢复（`event=engine-stop reason=emergency-hotkey restored=104 residual=0`）并终止，实例数回到 **0**。
+- **更强的旁证**：部署位 `「部署目录」\` 下用**同样的 `Start-Process`（ShellExecute）**启动**成功**（见 §50.7）—— 说明被拦的是「交付目录路径 + ShellExecute」组合，不是 API 本身、也不是产物。
+
+**SelfTest 的 helper 清理缺陷（既有，本轮再次复现）**：脚本报告 `helper pid 7984`，而那只是 **应用执行别名启动器**；真实 Notepad 是 `ParentProcessId = 7984` 的打包应用进程 **pid 26996**（`C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2609.11.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe`，标题「无标题 - Notepad」）。**本轮已人工清理**：`CloseMainWindow()` 返回 `True` → 2 秒后进程消失，复核 `notepad` 进程数 = **0**、启动器 7984 也已不在。脚本自身**未修改**（不在本轮写域内）。SelfTest 自建的 `「临时目录」` 已由其自身清理，复核 `「临时目录」` 目录 **0 个**。
+
+### 50.6 部署（`「部署目录」\`）
+
+**停掉的进程（如实报告）**：部署前该目录下有一个正在运行的实例 —— **pid 15660**，路径经 `Get-Process.Path` 与 `Win32_Process.CommandLine` 双重确认 = `「部署目录」\ForegroundBooster.exe`（**就是部署位，不是别处的实例**；终止前全机 `ForegroundBooster.exe` 实例数 = **1**，未误杀任何其他位置实例）。启动于 **12:09:38**（上一轮 v1.2.25 启动验证后有意保留运行的那个实例，其引擎按用户记忆 `auto-resume` 处于 Standard 档运行中）。
+
+- 终止**之前**先用项目自带全局热键 `Ctrl+Alt+Shift+R` 触发优雅恢复：日志实录 `event=hotkey-pressed gesture=Ctrl+Alt+Shift+R` → `event=engine-stop reason=emergency-hotkey restored=454 residual=1`（**454 项已回滚**；residual=1 按既有口径记在会话流水里）。随后 `Stop-Process -Id 15660 -Force`，复核实例数 **0**。
+- **备份**：三件先另存 `.bak-1226`（`ForegroundBooster.exe.bak-1226` = 163,752,444 字节、`SHA256.txt.bak-1226` = 89 字节、`如何运行.txt.bak-1226` = 26,107 字节），再覆盖为 v1.2.26。历史备份 `.bak-1221/1223/1224/1225` 一律未动。
+
+| 验证项 | 结果 |
+|---|---|
+| 部署位 `FileVersion` | **`1.2.26.0`** |
+| 部署位 `ProductVersion` | `1.2.26+32d19f64551f3a7aab70b4f59c1064a118528e28` |
+| 部署位 exe 大小 | 163,756,540 字节（与交付目录同字节） |
+| SHA256 | 实算 `6e2c4b94…697fd8` == `SHA256.txt` 记录 == 交付目录实测，**三者一致**（`Get-FileHash` 实算比对 `True`） |
+| **图标资源可提取** | `[System.Drawing.Icon]::ExtractAssociatedIcon(<部署位 exe>)` → **成功**，32×32、不透明像素 **924/1024**（四角圆角处透明，属正常）、中心像素 `ARGB = 255,0,37,100`（深蓝指针） |
+| 图标与上一版对照 | `.bak-1226`（v1.2.25）同一 API 提取结果**完全相同**（924/1024、中心 `255,0,37,100`）—— 符合预期：本轮未改图标，只改措辞与排版 |
+| 覆盖前的部署位内容 | 已确认为 v1.2.25（163,752,444 字节、`FileVersion 1.2.25.0`、时间戳 12:06:15） |
+
+### 50.7 启动验证与收尾
+
+用**用户实际的方式**（`Start-Process`，ShellExecute）启动部署位 exe：
+
+```text
+Start-Process(ShellExecute) 成功 pid=34472
+MainWindowTitle: [前台增效器]
+Responding     : True
+```
+
+```text
+2026-12-04T04:37:53.155Z [INFO] event=app-start version=1.2.26 elevated=True fbElevated=- logLevel=Info launch=manual
+2026-12-04T04:37:53.786Z [INFO] event=power-observe phase=start scheme="..." guid=946d891b-... admin=True (read-only, no auto-switch)
+2026-12-04T04:37:54.282Z [INFO] event=tray-ready
+2026-12-04T04:37:54.282Z [INFO] event=hotkey-registered gesture=Ctrl+Alt+Shift+R
+2026-12-04T04:37:54.365Z [INFO] event=autostart-task-repaired scope=admin exe=「部署目录」\ForegroundBooster.exe
+2026-12-04T04:37:54.366Z [INFO] event=auto-resume scheduled delaySec=3 tier=Standard
+2026-12-04T04:37:54.378Z [INFO] event=startup-done engine=stopped rememberedEnabled=true rememberedTier=Standard
+2026-12-04T04:37:54.592Z [INFO] event=recover-scan files=2879 closed-skipped=2874 parsed=5 elapsedMs=226
+2026-12-04T04:37:57.003Z [INFO] event=startup-recovery stale=1 restored=1
+2026-12-04T04:37:57.380Z [INFO] event=engine-start session=20261204-123757-34472-b17b18d7 tier=Standard trigger=auto-resume:lastrun scope=all
+2026-12-04T04:37:57.383Z [INFO] event=auto-resume result=on
+```
+
+- **版本正确**：`app-start version=1.2.26`；窗口标题 `前台增效器`；本次会话日志 **`[ERROR]` / `[WARN]` / `ex=` 命中 0 条**。
+- **`startup-recovery stale=1 restored=1`**：为 SelfTest 交叉验证那次强制收尾留下的 1 项做了补回滚（本程序的设计行为）。
+- **自启通道指向部署位**：`autostart-task-repaired exe=「部署目录」\ForegroundBooster.exe`；复核计划任务 `ForegroundBooster-AutoStart`：`Execute = 「部署目录」\ForegroundBooster.exe`、`Arguments = --autostart`、`RunLevel = Highest`、`State = Ready`。
+- **孤儿实例检查（本项目踩过的坑）**：启动验证后实例数 **1**（pid 34472，路径 = 部署位）。全机没有第二个 `ForegroundBooster.exe`；`notepad` 进程 **0**；`「临时目录」` 临时目录 **0**。**未留任何占锁的孤儿实例。**
+- **用户运行状态（如实说明）**：`ui.engineEnabled=True` + `ui.engineTier=Standard` 是用户自己的记忆状态，`auto-resume result=on` 已把它恢复 —— 即**用户原有的运行状态被恢复**，该实例（pid 34472）现仍在运行、托盘驻留。这与上一轮 §49.7 的收尾方式一致（保留 1 个正常运行实例，而不是替用户关掉）。
+
+### 50.8 交付目录四件复核（`「交付目录」\`）
+
+| 文件 | 大小 | SHA256（`Get-FileHash` 实算） |
+|---|---|---|
+| `ForegroundBooster.exe` | 163,756,540 | `6e2c4b94b066c1b692a342293989c87141e7e4a1f7fbf6912d39f84676997fd8` |
+| `ForegroundBooster-portable-win-x64.zip` | 65,901,001 | `71a113a1c00c1ca1d0fb0bd62593179841d3d0bd97ab1454c196e9335bdbc3bc` |
+| `SHA256.txt` | 89 | `4546712c5c37637596053362570ac9fd86492999e06eed73932d2e5e585fd71c`；内容 = `6e2c4b94…697fd8  ForegroundBooster.exe`，与 exe 实算**一致** |
+| `如何运行.txt` | 27,130 | `c300fe1592e6df8bc13bf2d1eb227963fc18b36ec7e583a6b81a5dc84746c66c`（首行 `v1.2.26`，含新增第 30 节） |
+
+### 50.9 远端与工作树（未推送，未提交）
+
+```text
+git rev-parse HEAD        → 32d19f64551f3a7aab70b4f59c1064a118528e28
+git rev-parse origin/main → 32d19f64551f3a7aab70b4f59c1064a118528e28   （同一个）
+git tag                   → v1.2.22（既有；本轮未新建 tag）
+git status --porcelain | wc -l → 67
+```
+
+- 本次**没有** commit、**没有** push、**没有**建 tag、**没有**动远端（与用户 2026-12-04 的裁决一致：先本机交付，用几天再上传）。
+- 工作树仍是 **67 项未提交改动，一项未回退**（与任务开始时实测的 67 项**逐项一致**，本轮改动的 8 个文件本来就在这 67 项内：3 个 csproj + `README.md` + `docs\CHANGELOG.md` + `docs\TEST-MATRIX.md` + `docs\USER-GUIDE.md` + `docs\how-to-run.txt`）。
+- 本轮**未改** `src\` 下的任何逻辑代码（只改版本属性与文档），**未新增/删除任何仓库文件**。
+
+### 50.10 本轮未验证项（如实列出）
+
+1. **XAML / VM 层的新排版没有自动化单测**：Fb.Tests 不引 Fb.App，本轮只做到源码核对（`SmtBadge*` 三个样式、`PerformanceHasSmt` / `EfficiencyHasSmt` 两个 DataTrigger、两个 `…GroupStatText`）+ 287 条全绿。**没有**对运行实例截图做像素级核对。
+2. **界面在真机上没有被人工目视确认**：部署位实例正在运行（pid 34472），但本轮未做 UIAutomation 读按钮文案的机器验证（SelfTest 步骤 2 被既有障碍拦掉，见 §50.5）。**建议用户本人打开 CPU 拓扑页看一眼**两个分组标题、SMT 徽标与五个按钮。
+3. SelfTest **未通过**（既有环境障碍），不是本版缺陷，但也**不能记作通过**。
+
 

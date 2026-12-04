@@ -151,6 +151,9 @@ internal static class PolicyTests
             ProcessField.PowerThrottling => FieldValue.FromPowerThrottling(1u, 1u),
             ProcessField.MemoryPriority => FieldValue.FromMemoryPriority(5),
             ProcessField.IoPriority => FieldValue.FromIoPriority(2),
+            // T14：亲和性自本轮起可读可写，假件也要给出同类值（原先落到 default 分支，
+            // 会把一个 PriorityClass 值当亲和性返回，读回校验的语义就说不清了）。
+            ProcessField.AffinityMask => FieldValue.FromAffinityMask(0xFFFF),
             _ => FieldValue.FromPriorityClass(0x20),
         };
     }
@@ -568,20 +571,41 @@ internal static class PolicyTests
         Check(IndexOf(control.Timeline, "journal:change:PriorityClass") < 0, "dry-run 不应落 change 记录");
     }
 
+    /// <summary>
+    /// T14 修口径：这条用例原来断言"REALTIME / AffinityMask 一律不写"。
+    /// 亲和性自 T14 起**由用户的自定义规则持有**（档位规则表里仍然永远没有它，见
+    /// <c>PolicyProfile.IsCompliant</c>），所以 <see cref="ActionApplier"/> 必须放行它 ——
+    /// 否则"指定运行核心"这条功能在落地那一刻就被自己拒掉了。
+    /// REALTIME 与工作集修剪的禁令一个字都没变。
+    /// </summary>
     [Test]
-    public static void ApplierRejectsRealtimeAndUnownedFields()
+    public static void ApplierRejectsRealtimeAndIrreversibleFields()
     {
         var control = new FakeControl();
         var applier = new ActionApplier(control, new InMemoryJournal(control.Timeline));
 
-        var outcome = applier.Apply(Decision(
-            new PolicyFieldRule(ProcessField.PriorityClass, FieldValue.FromPriorityClass(0x100), "bad"),
-            new PolicyFieldRule(ProcessField.AffinityMask, FieldValue.FromAffinityMask(0xFF), "bad")));
+        // ① REALTIME 仍然硬拒（PLAN 3.1，没有任何改动）。
+        var realtime = applier.Apply(Decision(
+            new PolicyFieldRule(ProcessField.PriorityClass, FieldValue.FromPriorityClass(0x100), "bad")));
+        Equal(0, control.ApplyCalls, "REALTIME 一律不写");
+        Equal(1, realtime.SkippedCount, "应 skipped");
+        Check(realtime.Fields[0].Reason == "realtime-priority-class-forbidden", "REALTIME 拒绝原因");
 
-        Equal(0, control.ApplyCalls, "REALTIME / AffinityMask 一律不写");
-        Equal(2, outcome.SkippedCount, "两条规则都应 skipped");
-        Check(outcome.Fields[0].Reason == "realtime-priority-class-forbidden", "REALTIME 拒绝原因");
-        Check(outcome.Fields[1].Reason == "field-not-owned-by-t3", "越界字段拒绝原因");
+        // ② 工作集修剪仍然硬拒：它不可逆，必须走 TrimWorkingSet，不能被当成可恢复字段写。
+        var trim = applier.Apply(Decision(
+            new PolicyFieldRule(ProcessField.WorkingSetTrimmed, FieldValue.FromAffinityMask(0xFF), "bad")));
+        Equal(0, control.ApplyCalls, "工作集修剪不得从这条路径写");
+        Equal(1, trim.SkippedCount, "应 skipped");
+        Check(trim.Fields[0].Reason == "field-not-owned-by-t3", "不可逆字段拒绝原因");
+
+        // ③ 亲和性放行（T14）：只有用户的自定义规则会产出它。
+        var affinity = applier.Apply(Decision(
+            new PolicyFieldRule(
+                ProcessField.AffinityMask,
+                FieldValue.FromAffinityMask(0xFF),
+                "cpu-rule:game:affinity=0xFF")));
+        Equal(1, control.ApplyCalls, "亲和性必须放行");
+        Equal(1, affinity.AppliedCount, "应真的写上");
     }
 
     [Test]

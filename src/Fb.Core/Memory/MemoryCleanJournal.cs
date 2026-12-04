@@ -144,7 +144,54 @@ public sealed class MemoryCleanJournal : IDisposable
             Detail = detail,
         });
 
-    /// <summary>写尾记录（<c>op:"session-closed"</c>）并关闭流。幂等。</summary>
+    // ------------------------------------------------------------------
+    // 流水线步骤记录（2026-11 增补）：一步一行，先记意图再记结局
+    // ------------------------------------------------------------------
+
+    /// <summary>步骤意图记录的 <c>result</c> 值。</summary>
+    public const string StepAttemptResult = "step-attempt";
+
+    /// <summary>步骤结局记录的 <c>result</c> 值。</summary>
+    public const string StepDoneResult = "step-done";
+
+    /// <summary>
+    /// 写一条"我打算执行这一步"的意图记录（在**执行之前**调用）。
+    ///
+    /// <para>
+    /// 与进程级 <see cref="RecordAttempt"/> 同一个道理：真实动作不可回滚，若进程在这行之后被强杀，
+    /// 文件里留下的必须是"我曾经打算合并物理页/刷脏页/清 standby"，
+    /// 而不是一句什么都没发生的空白。
+    /// </para>
+    /// </summary>
+    public void RecordStepAttempt(MemoryCleanStep step) =>
+        Append(new MemoryCleanRecord
+        {
+            TsUtc = DateTime.UtcNow,
+            SessionId = SessionId,
+            Pid = Environment.ProcessId,
+            Result = StepAttemptResult,
+            Step = MemoryStepResult.NameOf(step),
+        });
+
+    /// <summary>写一条步骤结局记录：状态码、分类、耗时、说明逐项落盘。</summary>
+    public void RecordStepResult(MemoryStepResult result) =>
+        Append(new MemoryCleanRecord
+        {
+            TsUtc = DateTime.UtcNow,
+            SessionId = SessionId,
+            Pid = Environment.ProcessId,
+            Result = StepDoneResult,
+            Step = result.Step,
+            StepState = result.StateToken,
+            NativeStatus = result.NativeStatus,
+            ElapsedMs = result.ElapsedMs,
+            Reason = result.StateToken,
+            Detail = result.Detail,
+        });
+
+    /// <summary>
+    /// 写尾记录（<c>op:"session-closed"</c>）并关闭流。幂等。
+    /// </summary>
     public void Close(string reason)
     {
         if (_closed)
@@ -319,6 +366,24 @@ public sealed record MemoryCleanRecord
 
     [JsonPropertyName("detail")]
     public string? Detail { get; init; }
+
+    // ---- 流水线步骤记录专用字段（result: step-attempt / step-done）。进程级记录下它们全是 null ----
+
+    /// <summary>流水线步骤名（<c>CombinePages</c> / <c>WorkingSets</c> / …）。</summary>
+    [JsonPropertyName("step")]
+    public string? Step { get; init; }
+
+    /// <summary>步骤结局分类 token：<c>succeeded</c> / <c>unsupported</c> / <c>permission-denied</c> / <c>failed</c> / <c>skipped</c> / <c>cancelled</c>。</summary>
+    [JsonPropertyName("stepState")]
+    public string? StepState { get; init; }
+
+    /// <summary>步骤的原始 NTSTATUS / HRESULT（<c>&gt;= 0</c> 为成功）。</summary>
+    [JsonPropertyName("nativeStatus")]
+    public int? NativeStatus { get; init; }
+
+    /// <summary>步骤耗时（毫秒）。</summary>
+    [JsonPropertyName("elapsedMs")]
+    public long? ElapsedMs { get; init; }
 
     // ---- T9 门禁记录专用字段（op:"mem-clean-gate"）。普通 mem-clean 记录下它们全是 null ----
 

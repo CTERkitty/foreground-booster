@@ -25,20 +25,12 @@ TestResults/
 /docs/PLAN.md
 /docs/PLAN-v1.2-DELTA.md
 /docs/REFACTOR-REPORT.md
-/docs/T1-REPORT.md
-/docs/T2-REPORT.md
-/docs/T3-REPORT.md
-/docs/T4-REPORT.md
-/docs/T5-REPORT.md
-/docs/T6-REPORT.md
-/docs/T7-REPORT.md
-/docs/T8-REPORT.md
-/docs/T9-REPORT.md
-/docs/T9b-REPORT.md
-/docs/T10-REPORT.md
-/docs/T11-REPORT.md
-/docs/T13-REPORT.md
-/docs/T14-REPORT.md
+# Numbered task reports: one pattern instead of one line per task. It covers the
+# historical list (T1..T14, T9b) and every future number (T15, T19, T20, ...), so a
+# new task can no longer silently miss the exclusion list.
+/docs/T[0-9]*-REPORT*.md
+# Design drafts are never public; one leaked into the tree before (see CHANGELOG).
+/docs/DRAFT-*.md
 /docs/T6-交付报告.md
 /docs/T8-浅色主题与跟随系统-报告.md
 /docs/T9-浅色细节精调-报告.md

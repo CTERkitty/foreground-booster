@@ -7,9 +7,11 @@ using Fb.Core.Mvvm;
 namespace Fb.App.ViewModels;
 
 /// <summary>
-/// 内存清理面板。两件事是硬要求：
+/// 内存清理面板。三件事是硬要求：
 /// <list type="number">
 /// <item>「立即清理」必须传 requireUserIdle:false —— 用户点了按钮就该动手，哪怕他正在用电脑。</item>
+/// <item>「立即清理」走**激进档**（M6）：清全部待命页 + 不设候选上限，效果要看得见；
+/// 力度、代价（之后要重新读盘）、以及"非管理员时哪一步没执行"都写在结果里。</item>
 /// <item>文案绝不出现「已优化内存 / 系统更快」：主数字叫「已回收工作集」，并解释页是被换出而不是被释放。</item>
 /// </list>
 /// </summary>
@@ -37,6 +39,11 @@ public sealed class MemoryPanelViewModel : ObservableObject
     private string _resultDetail = string.Empty;
     private string _skipCountsText = string.Empty;
     private string _cooldownText = string.Empty;
+
+    // ---- T13：频繁手动清理提醒 ----
+    // 判据在 Core（ManualCleanReminder），这里只保留它的一份状态与"当前要不要显示"。
+    private readonly ManualCleanReminder _frequentClean = new();
+    private string _frequentCleanReminder = string.Empty;
 
     // ---- T9b：定时清理状态（空闲门禁判定） ----
     // 只缓存"上一轮快照的引用"，引用没变就不刷新属性 —— 否则每秒都会给 5 个 TextBlock 发一次 PropertyChanged。
@@ -78,8 +85,9 @@ public sealed class MemoryPanelViewModel : ObservableObject
     public bool IsAdmin => ShellServices.IsElevated;
 
     public string AdminHint => IsAdmin
-        ? "当前以管理员身份运行：低优先级缓存放行可用。"
-        : "当前非管理员：低优先级缓存清理需要管理员权限，已置灰。";
+        ? "当前以管理员身份运行：手动「立即清理」可以清掉全部待命页（效果最明显）。"
+        : "当前非管理员：手动「立即清理」会照常清理，但「清全部待命页」这一步需要管理员权限，"
+          + "本次不会执行（其余步骤照常）。以管理员身份重启后效果更彻底。";
 
     // ---------------- 实时内存 ----------------
 
@@ -126,6 +134,13 @@ public sealed class MemoryPanelViewModel : ObservableObject
         if (!IsVisible)
         {
             return;
+        }
+
+        // T13：「不常驻」由这里落地 —— 长时间没有再手动清理，提醒自行消失。
+        // 每秒只做一次时间比较；只有真的要从"有"变"空"时才动属性（别给 TextBlock 每秒发一次通知）。
+        if (_frequentCleanReminder.Length != 0 && !_frequentClean.ShouldShow(DateTime.UtcNow))
+        {
+            FrequentCleanReminder = string.Empty;
         }
 
         var status = MemoryStatus.Sample();
@@ -246,8 +261,8 @@ public sealed class MemoryPanelViewModel : ObservableObject
     }
 
     public string PurgeHint => IsAdmin
-        ? "仅清理低优先级的待命页（不会「清空全部缓存」，也不碰正在使用的数据）。"
-        : "需管理员：低优先级缓存放行需要提权，已置灰。";
+        ? UiText.AutoStandbyOnlyHint
+        : "需管理员：自动清理的低优先缓存放行需要提权，已置灰。" + UiText.AutoStandbyOnlyHint;
 
     public string CooldownText
     {
@@ -372,6 +387,19 @@ public sealed class MemoryPanelViewModel : ObservableObject
         private set => SetProperty(ref _skipCountsText, value);
     }
 
+    /// <summary>
+    /// 手动清理过于频繁时的一次性提醒（T13）。空字符串 = 不显示：视图侧用既有的
+    /// <c>EmptyToCollapsed</c> 把它整块折叠掉，因此不满足条件时**不占版面、不常驻**
+    /// （与恢复横幅 <c>RecoveryBanner</c> 同一套做法）。
+    ///
+    /// <para>文案逐字取自 <see cref="UiText.ManualCleanFrequentReminder"/>，本层不做任何包装或改写。</para>
+    /// </summary>
+    public string FrequentCleanReminder
+    {
+        get => _frequentCleanReminder;
+        private set => SetProperty(ref _frequentCleanReminder, value);
+    }
+
     public async Task CleanNowAsync()
     {
         if (_cleaning)
@@ -384,9 +412,12 @@ public sealed class MemoryPanelViewModel : ObservableObject
         CleanNowCommand.RaiseCanExecuteChanged();
         try
         {
-            var purge = IsAdmin && PurgeLowPriorityStandby;
-            var result = await Task.Run(() => _engine.CleanNow(purge));
+            // M6：手动清理恒走**激进档**（清全部待命页 + 不设候选上限），不再看下面那个
+            // "低优先级放行"勾选框——那个开关只影响自动清理。代价（之后要重新读盘）由用户
+            // 点按钮这一下自己承担；非管理员时清全部那一步会如实失败，结果里会给出提示。
+            var result = await Task.Run(() => _engine.CleanNow());
             ApplyResult(result, "手动");
+            UpdateFrequentCleanReminder(result);
             ReloadHistory();
         }
         catch (Exception ex)
@@ -407,19 +438,64 @@ public sealed class MemoryPanelViewModel : ObservableObject
     /// <summary>引擎事件回调（主 VM 已切到 UI 线程）。</summary>
     public void OnCleaned(MemoryCleanedEventArgs e)
     {
-        ApplyResult(e.Result, e.Trigger == "manual" ? "手动" : (e.Trigger == "threshold" ? "自动（阈值）" : "自动（定时）"));
+        // M5 追加 after-game 一支：事件驱动清理（退出游戏后）此前会落到默认支，
+        // 被显示成"自动（定时）"——那是对用户的误导（定时路径没跑过）。
+        ApplyResult(e.Result, e.Trigger switch
+        {
+            "manual" => "手动",
+            "threshold" => "自动（阈值）",
+            "after-game" => "自动（退出游戏后）",
+            _ => "自动（定时）",
+        });
         ReloadHistory();
         RefreshAutoState();
         RefreshGateStatus();
     }
 
+    /// <summary>
+    /// T13：把这一次**手动**清理喂给判据（<see cref="ManualCleanReminder"/>），并决定提醒是否出现。
+    ///
+    /// <para>
+    /// <b>为什么喂入点在这里，而不是 <see cref="OnCleaned"/></b>：引擎在 <c>CleanNow</c> 内部同样会抛一次
+    /// <c>MemoryCleaned</c>（<c>trigger="manual"</c>），那条事件与这里拿到的是**同一个结果对象**；
+    /// 两边都喂就会把用户的一次点击算成两次，10 分钟 3 次的判据等于被腰斩。
+    /// 「用户点了一次按钮」的唯一入口就是本方法的调用点。
+    /// </para>
+    ///
+    /// <para>
+    /// 自动清理（阈值 / 定时 / 退出游戏后）一概不参与计数：这条提醒针对的正是"用户自己在反复点"。
+    /// </para>
+    /// </summary>
+    private void UpdateFrequentCleanReminder(MemoryCleanResult result)
+    {
+        var decision = _frequentClean.Observe(DateTime.UtcNow, result.TotalReleasedBytes);
+        FrequentCleanReminder = decision.Show ? UiText.ManualCleanFrequentReminder : string.Empty;
+    }
+
     private void ApplyResult(MemoryCleanResult result, string triggerLabel)
     {
-        var releasedMb = result.ProcessReleasedBytes / (1024.0 * 1024.0);
+        // M8b：这里显示的是**总释放量**（<see cref="MemoryCleanResult.TotalReleasedBytes"/>），
+        // 而不是原来的逐进程 Σ。原因是迭代里发现的一个真实误导：激进档先跑全局 cmd=2 清空
+        // 所有进程的工作集，之后逐进程循环里的 before 全是"清空后"的值，于是逐进程 Σ 只覆盖
+        // "清空后又被修剪掉的一小块"——真机实测 0.62GB，而同期系统可用内存 +3.29GB，
+        // 甚至比保守档（2.3GB）还小。用户点「立即清理」看到这样的数字，会直接得出
+        // "手动还没自动管用"的结论，而这恰恰是他反馈的那件事。
+        //
+        // 保守档下两个字段恒等（那一档没有任何全局动作），所以自动路径的数字一个字都没变。
+        var releasedMb = result.TotalReleasedBytes / (1024.0 * 1024.0);
         ResultHeadline = "已回收工作集：" + releasedMb.ToString("0.0") + " MB"
-                         + (result.TrimmedCount == 0 ? "（这次没有可回收的）" : string.Empty);
+                         + (result.TotalReleasedBytes == 0 ? "（这次没有可回收的）" : string.Empty);
+
+        var releasedBreakdown = DescribeReleasedBreakdown(result);
+
         ResultDetail = triggerLabel + " · 候选 " + result.CandidateCount + " 个，实际修剪 " + result.TrimmedCount
                        + " 个进程，跳过 " + result.SkippedCount + " 个，耗时 " + result.DurationMs.ToString("0") + " ms。"
+                       // M6：用户要的是"看见内存占用明显下降"，所以**系统可用内存的前后变化**必须上前台
+                       // （进程级 Σ 是主口径，但那是"我们剪了多少"，不是用户眼里的"内存降了多少"）。
+                       + Environment.NewLine + DescribeProfile(result)
+                       + Environment.NewLine + DescribeSystemAvail(result)
+                       // M8b：总量由哪两段组成（只在激进档那一步真的跑过时出现）。
+                       + (releasedBreakdown is null ? string.Empty : Environment.NewLine + releasedBreakdown)
                        + Environment.NewLine + UiText.WorkingSetCaption
                        + (result.TrimmedCount == 0 ? Environment.NewLine + UiText.MemoryBenefitCaption : string.Empty);
 
@@ -435,6 +511,97 @@ public sealed class MemoryPanelViewModel : ObservableObject
         }
 
         SkipCountsText = parts.Count == 0 ? string.Empty : "跳过统计：" + string.Join("；", parts);
+
+        // 每一步的结局（M3 修复 I4）：用户至少要能看到"哪一步没成功、为什么"，
+        // 以及"这一轮因为检测到游戏降级成了 1 步"——否则流水线改造在界面上等于不存在。
+        // 只列**没成功**的步骤，不逐条罗列 5 步（那只会把真正有信息量的那行淹掉）。
+        var problems = result.Steps
+            .Where(step => step.State is MemoryStepState.PermissionDenied
+                or MemoryStepState.Unsupported
+                or MemoryStepState.Failed
+                or MemoryStepState.Cancelled)
+            .ToList();
+
+        if (problems.Count > 0)
+        {
+            ResultDetail += Environment.NewLine
+                            + "未完成的步骤：" + string.Join("；", problems.Select(MemoryStepText.Describe));
+        }
+
+        // 非管理员点了「立即清理」时最可能被问的问题就是"为什么没有明显下降"——
+        // 这一行必须在结果里直接给出原因与出路（M6）。
+        if (result.StandbyPermissionDenied)
+        {
+            ResultDetail += Environment.NewLine + UiText.FullPurgeNeedsAdminHint;
+        }
+
+        if (result.GameProtected)
+        {
+            ResultDetail += Environment.NewLine
+                            + "检测到前台全屏（游戏）：本轮计划 " + result.PlannedSteps + " 步降级为 "
+                            + result.ExpectedSteps + " 步，只回收本程序自己的内存。";
+        }
+    }
+
+    /// <summary>
+    /// 力度行：档位名 + 放开/保留了什么 + **生效**的限制值（不是配置里的值）。
+    /// 生效值取自结果本身（<see cref="MemoryCleanResult.EffectiveThresholdMb"/> 等），
+    /// 所以激进档下不会把配置里的 300MB / 30 显示出来——那正是"看着像做了什么其实没做"的来源。
+    /// </summary>
+    private static string DescribeProfile(MemoryCleanResult result)
+    {
+        var limits = "工作集下限 " + result.EffectiveThresholdMb + " MB、"
+                     + (result.EffectiveMaxProcessesUnlimited
+                         ? "进程数不设上限"
+                         : "最多 " + result.EffectiveMaxProcesses + " 个进程")
+                     + "；待命页命令 cmd=" + result.StandbyCommand + "。";
+
+        return UiText.ProfileName(result.Profile) + "（" + UiText.ProfileDescription(result.Profile) + "）"
+               + Environment.NewLine + "生效限制：" + limits;
+    }
+
+    /// <summary>
+    /// 系统可用内存的前后变化。这是用户真正在看的那个数字，所以它在这里是**一行独立的文本**，
+    /// 而不是留在日志里。采样不可用时如实说"读数不可用"，绝不编一个 0 出来。
+    /// </summary>
+    private static string DescribeSystemAvail(MemoryCleanResult result)
+    {
+        if (result.SamplingUnavailable || !result.Before.Ok || !result.After.Ok)
+        {
+            var why = result.SamplingDetail is { Length: > 0 } detail ? "（" + detail + "）" : string.Empty;
+            return "系统可用内存：读数不可用" + why + "，本次不给出前后对比。";
+        }
+
+        var deltaMb = result.SystemDeltaBytes / (1024.0 * 1024.0);
+        var sign = result.SystemDeltaBytes >= 0 ? "+" : "-";
+        return "系统可用内存：" + MemoryStatus.FormatGb(result.Before.AvailBytes)
+               + " → " + MemoryStatus.FormatGb(result.After.AvailBytes)
+               + "（" + sign + Math.Abs(deltaMb).ToString("0.0") + " MB；整机口径，期间别的程序也在分配/释放）";
+    }
+
+    /// <summary>
+    /// 释放量的构成说明（M8b）。只在**激进档那条全局命令真的跑过**时才有内容：
+    /// <list type="bullet">
+    ///   <item>测到了 → 把"全局清空工作集 X MB + 逐进程修剪 Y MB"两段都写出来，
+    ///   否则用户看到一个远大于"修剪了 N 个进程"的数字会不知道多出来的是什么。</item>
+    ///   <item>没测到（采样不可用 / 非管理员 / 结果不降反升）→ 如实说"这一部分没测到"，
+    ///   绝不静默地让它读作 0。</item>
+    /// </list>
+    /// 保守档（没有全局动作）返回 null：界面与旧版完全一致，不多一行。
+    /// </summary>
+    private static string? DescribeReleasedBreakdown(MemoryCleanResult result)
+    {
+        if (result.GlobalWorkingSetReleasedBytes is { } globalReleased)
+        {
+            var globalMb = globalReleased / (1024.0 * 1024.0);
+            var processMb = result.ProcessReleasedBytes / (1024.0 * 1024.0);
+            return "其中：全局清空全部进程工作集 " + globalMb.ToString("0.0")
+                   + " MB、逐进程修剪 " + processMb.ToString("0.0") + " MB。";
+        }
+
+        return result.Profile == MemoryCleanProfiles.AggressiveToken
+            ? "全局清空工作集那一步的释放量本次未测到（不计入上面的数字）。"
+            : null;
     }
 
     public void ReloadHistory()

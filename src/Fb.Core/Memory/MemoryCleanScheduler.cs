@@ -128,13 +128,20 @@ public sealed class MemoryCleanScheduler
     /// <paramref name="requireUserIdle"/> 透传给 <see cref="MemoryCleaner.Clean"/>：
     /// 定时/阈值这类自动触发保持 <c>true</c>，手动触发由调用方传 <c>false</c>。
     /// </para>
+    /// <para>
+    /// <paramref name="profile"/>（M6）同样透传：CLI 的**手动**路径传
+    /// <see cref="MemoryCleanProfile.Aggressive"/>（清全部待命页 + 不设候选上限），
+    /// 默认值恒为 <see cref="MemoryCleanProfile.Conservative"/>，所以其它调用方不受影响。
+    /// <b><see cref="RunScheduledAsync"/> 那条自动路径不透传它</b>——它只用保守档。
+    /// </para>
     /// </summary>
     public MemoryCleanResult RunIfDue(
         bool dryRun = false,
         bool requestStandbyPurge = false,
         IStandbyPurger? purger = null,
         IReadOnlyCollection<int>? onlyPids = null,
-        bool requireUserIdle = true)
+        bool requireUserIdle = true,
+        MemoryCleanProfile profile = MemoryCleanProfile.Conservative)
     {
         var now = _clock();
         var before = MemoryStatus.Sample();
@@ -164,7 +171,8 @@ public sealed class MemoryCleanScheduler
             requestStandbyPurge: requestStandbyPurge,
             purger: purger,
             onlyPids: onlyPids,
-            requireUserIdle: requireUserIdle) with
+            requireUserIdle: requireUserIdle,
+            profile: profile) with
         {
             Trigger = decision.Trigger ?? "cli",
         };

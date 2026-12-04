@@ -5,10 +5,27 @@ using System.Text.Json.Nodes;
 namespace Fb.Core;
 
 /// <summary>config.json 里 <c>memClean</c> 段的读取结果。</summary>
-public sealed record MemoryCleanConfig(MemoryCleanOptions Options, DateTime? LastRunUtc, IReadOnlyList<string> Notes)
+/// <param name="Options">清理参数（怎么剪：阈值 / 候选上限 / 门禁阈值）。</param>
+/// <param name="LastRunUtc">上次**真实**清理时间（运行状态，三条路径共享）。</param>
+/// <param name="Notes">读取过程中的说明（缺字段、坏 JSON 等）。</param>
+/// <param name="AfterGame">
+/// M5 事件驱动路径的两个时间参数（<c>afterGameDelayMinutes</c> / <c>afterGameMinIntervalMinutes</c>）。
+/// 与 <paramref name="Options"/> 分开存：前者是"什么时候清"，后者是"怎么清"。
+/// </param>
+public sealed record MemoryCleanConfig(
+    MemoryCleanOptions Options,
+    DateTime? LastRunUtc,
+    IReadOnlyList<string> Notes,
+    AfterGameCleanSettings AfterGame)
 {
+    /// <summary>兼容 M5 之前的 3 参构造（事件参数取默认值）。</summary>
+    public MemoryCleanConfig(MemoryCleanOptions options, DateTime? lastRunUtc, IReadOnlyList<string> notes)
+        : this(options, lastRunUtc, notes, AfterGameCleanSettings.Default)
+    {
+    }
+
     public static MemoryCleanConfig Default { get; } =
-        new(MemoryCleanOptions.Default, null, Array.Empty<string>());
+        new(MemoryCleanOptions.Default, null, Array.Empty<string>(), AfterGameCleanSettings.Default);
 }
 
 /// <summary>
@@ -113,14 +130,29 @@ public sealed class MemoryCleanConfigStore
 
         var lastRun = ReadDate(section, "lastRunUtc", notes);
 
-        return new MemoryCleanConfig(options.Clamped(), lastRun, notes);
+        // M5（事件驱动路径）：两个字段缺失一律走默认值（10 / 30 分钟），老配置不用手改就能升级。
+        var afterGame = ReadAfterGame(section, notes);
+
+        return new MemoryCleanConfig(options.Clamped(), lastRun, notes, afterGame);
     }
 
+    /// <summary>读 <c>memClean</c> 段里事件驱动路径的两个时间参数（缺字段 = 默认值）。</summary>
+    private static AfterGameCleanSettings ReadAfterGame(JsonObject section, List<string> notes) =>
+        new AfterGameCleanSettings
+        {
+            DelayMinutes = ReadInt(section, "afterGameDelayMinutes", AfterGameCleanSettings.DefaultDelayMinutes, notes),
+            MinIntervalMinutes = ReadInt(section, "afterGameMinIntervalMinutes", AfterGameCleanSettings.DefaultMinIntervalMinutes, notes),
+        }.Clamped();
+
     /// <summary>
-    /// 只重写 <c>memClean</c> 段：参数 + <paramref name="lastRunUtc"/>。
-    /// 其他顶层字段与其他 <c>memClean</c> 子字段原样保留。
+    /// 只重写 <c>memClean</c> 段：参数 + <paramref name="lastRunUtc"/> + 事件驱动路径的两个时间参数
+    /// （后两者为 null 时保留文件里的现值，没有则写默认值）。其他顶层字段与其他 <c>memClean</c> 子字段原样保留。
     /// </summary>
-    public void Save(MemoryCleanOptions options, DateTime? lastRunUtc)
+    public void Save(MemoryCleanOptions options, DateTime? lastRunUtc) =>
+        Save(options, lastRunUtc, afterGame: null);
+
+    /// <summary>重载：显式给出事件驱动路径的两个时间参数。</summary>
+    public void Save(MemoryCleanOptions options, DateTime? lastRunUtc, AfterGameCleanSettings? afterGame)
     {
         var obj = ReadRootForWrite();
         var section = obj[SectionName] as JsonObject ?? new JsonObject();
@@ -134,6 +166,12 @@ public sealed class MemoryCleanConfigStore
         section["idleCpuPercent"] = options.IdleCpuPercent;
         section["idleInputMinutes"] = options.IdleInputMinutes;
         section["lastRunUtc"] = lastRunUtc?.ToString("o", CultureInfo.InvariantCulture);
+
+        // afterGame* 总是写：用户要能在 config.json 里看见并手改这两个数，
+        // 而"看见"不该依赖他先打开过设置页（写别的字段时顺手把默认值落下去）。
+        var after = (afterGame ?? ReadAfterGame(section, new List<string>())).Clamped();
+        section["afterGameDelayMinutes"] = after.DelayMinutes;
+        section["afterGameMinIntervalMinutes"] = after.MinIntervalMinutes;
 
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath) ?? DefaultDirectory);
 

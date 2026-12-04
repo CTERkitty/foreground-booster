@@ -40,8 +40,16 @@ public sealed record PolicyDecision
     /// <summary>分类器给出的 reason token（name:xxx / layer1:xxx / session0 ...）。</summary>
     public IReadOnlyList<string> ClassificationReasons { get; init; } = Array.Empty<string>();
 
-    /// <summary>要写入的字段规则（已按档位展开）。</summary>
+    /// <summary>要写入的字段规则（已按档位展开，并在命中自定义规则时被改写）。</summary>
     public IReadOnlyList<PolicyFieldRule> Actions { get; init; } = Array.Empty<PolicyFieldRule>();
+
+    /// <summary>
+    /// 命中的自定义规则名（T14）；null = 没命中，这条决策走的是**纯档位路径**。
+    /// <para>
+    /// 给 UI 与日志一个"这条为什么被改写了"的锚点，也方便验收断言"空闲规则集时不出现"。
+    /// </para>
+    /// </summary>
+    public string? CpuRule { get; init; }
 
     /// <summary>skip 的稳定 token；null 表示不 skip。</summary>
     public string? SkipToken { get; init; }

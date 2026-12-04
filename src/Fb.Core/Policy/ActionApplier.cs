@@ -105,6 +105,27 @@ public sealed class ActionApplierOptions
 /// 1. **没有 journal 就不写**（除 dry-run）。<c>RecordChange</c> 抛异常 → 该字段直接放弃，绝不在"没落盘"的情况下动进程。
 /// 2. 失败不抛异常：access-denied / not-supported / gone 一律 <c>RecordSkip</c> 后继续下一个字段。
 /// 3. 只依赖 <see cref="ISnapshotJournal"/> 接口与 <see cref="IProcessControl"/> 接口，不引用 T4 的任何具体类型。
+///
+/// <para>
+/// <b>T14 补充：亲和性（「运行核心」）在两条路径上的口径不同</b>——用户原话「如果亲和性已被自定义过
+/// 就不要碰」有"恢复路径"与"应用路径"两种解读，本项目按下面分派（阶段①设计已定，不是实施时自选）：
+/// </para>
+/// <list type="bullet">
+///   <item>
+///     <b>恢复路径</b>：用既有的 <c>expectedCurrent</c> 比对 —— 当前值不等于我们当初写进去的值，
+///     说明别人（用户 / Process Lasso / 程序自己）动过，报 <c>skipped:changed-by-others</c>，
+///     **一个字都不写**。落在 <see cref="Restorer"/> →
+///     <see cref="IProcessControl.Restore(ProcessTarget, ProcessField, FieldValue, FieldValue)"/>。
+///   </item>
+///   <item>
+///     <b>应用路径</b>（本文件）：按用户自己的白名单配置**照常应用**。用户配这条规则的目的就是
+///     "让这个程序跑在这几个核上"；若因为"别人设过别的值"就跳过，这个功能等于没做。所以这里
+///     **不做** expectedCurrent 式的"被人改过就不碰"检查 —— 那种检查只属于恢复路径。
+///   </item>
+/// </list>
+/// <para>
+/// 两者不冲突：它们说的是两件事 —— 恢复管"别把我后来改的抹掉"，应用管"我配的规则要生效"。
+/// </para>
 /// </summary>
 public sealed class ActionApplier
 {
@@ -181,8 +202,11 @@ public sealed class ActionApplier
         var target = decision.Target;
         var field = rule.Field;
 
-        // 防御：T3 只拥有这四个字段（亲和性 v1 不改，修剪归 T7）。
-        if (field is ProcessField.AffinityMask or ProcessField.WorkingSetTrimmed)
+        // 防御：工作集修剪必须走 TrimWorkingSet（它不可逆，不能被当成可恢复字段）。
+        // 亲和性（AffinityMask）自 T14 起在这里**放行**：档位规则表里永远不会出现它
+        // （PolicyProfile.IsCompliant 仍然禁止），只有用户的自定义规则经由
+        // CpuRuleApplier.Rewrite 改写后才会出现 —— 那是"用户明确要求的"，不是档位偷偷加的。
+        if (field is ProcessField.WorkingSetTrimmed)
         {
             return Skip(target, field, "field-not-owned-by-t3", ProcessControlError.InvalidArgument);
         }

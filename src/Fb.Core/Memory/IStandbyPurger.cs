@@ -39,6 +39,14 @@ public readonly record struct StandbyPurgeResult(
     public static StandbyPurgeResult Purged() =>
         new(StandbyPurgeOutcome.Purged, 0, "purged", "low-priority-standby-list");
 
+    /// <summary>
+    /// 清**全部** standby 成功（M6）。与 <see cref="Purged"/> 的唯一区别是
+    /// <see cref="Detail"/>——它让"这次清的是哪一档"在 jsonl / CLI / UI 里都可核对，
+    /// 不必去猜调用点。
+    /// </summary>
+    public static StandbyPurgeResult PurgedAll() =>
+        new(StandbyPurgeOutcome.Purged, 0, "purged", "all-standby-list");
+
     public static StandbyPurgeResult Failure(int ntStatus, string? detail = null) =>
         new(
             ntStatus == MemoryNativeMethods.StatusPrivilegeNotHeld
@@ -55,6 +63,12 @@ public readonly record struct StandbyPurgeResult(
 /// <summary>
 /// PLAN §9.2 动作 B 的抽象。存在的意义是让 CLI 与调度器**不直接依赖** ntdll，
 /// 也让"普通权限必然 not-admin"这条事实可以在测试里被替身验证，不必真去碰内核。
+///
+/// <para>
+/// <b>两个档位（M6）</b>：<see cref="PurgeLowPriorityStandby"/> 是保守档（命令值 <c>5</c>），
+/// <see cref="PurgeAllStandby"/> 是激进档（命令值 <c>4</c>，清全部）。哪个档位被哪个路径使用，
+/// 由 <see cref="MemoryCleanProfile"/> 决定，**不在这里判**——本接口只负责"照办并如实回报"。
+/// </para>
 /// </summary>
 public interface IStandbyPurger
 {
@@ -62,8 +76,25 @@ public interface IStandbyPurger
     bool IsAvailable { get; }
 
     /// <summary>
-    /// 只清**低优先级** standby list（命令值 4）。永不抛异常；权限不足返回
+    /// 只清**低优先级** standby list（命令值 <c>5</c>）。永不抛异常；权限不足返回
     /// <see cref="StandbyPurgeOutcome.NotAdmin"/>。**不重试**。
     /// </summary>
     StandbyPurgeResult PurgeLowPriorityStandby();
+
+    /// <summary>
+    /// 清**全部** standby list（命令值 <c>4</c>）。**只有手动激进档能调它**——
+    /// 它释放得多，代价是那些页之后要重新读盘。
+    ///
+    /// <para>
+    /// 默认实现返回 <c>unsupported</c>（<b>不假装成功</b>）：这是给"实现者还没支持这一档"留的
+    /// 诚实出口——默认接口实现让既有实现者不必改代码就能编译，但绝不会把"只清了低优先级"
+    /// 报成"已经清了全部"。真实现见 <see cref="NtSetSystemInformationPurger.PurgeAllStandby"/>。
+    /// </para>
+    ///
+    /// <para>同样永不抛异常、不重试；权限不足返回 <see cref="StandbyPurgeOutcome.NotAdmin"/>。</para>
+    /// </summary>
+    StandbyPurgeResult PurgeAllStandby() =>
+        StandbyPurgeResult.Failure(
+            MemoryNativeMethods.StatusNotSupported,
+            "purge-all-not-supported-by-this-purger");
 }

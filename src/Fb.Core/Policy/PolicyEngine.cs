@@ -40,13 +40,25 @@ public sealed class PolicyEngine
 {
     private long _pausedUntilMs = long.MinValue / 4;
 
-    public PolicyEngine(PolicyProfile? profile = null)
+    public PolicyEngine(PolicyProfile? profile = null, CpuRuleSet? cpuRules = null)
     {
         Profile = profile ?? PolicyProfile.Default;
+        CpuRules = cpuRules ?? CpuRuleSet.Empty;
     }
 
     /// <summary>当前档位（可热切换）。</summary>
     public PolicyProfile Profile { get; set; }
+
+    /// <summary>
+    /// 用户的自定义规则集（「指定程序跑哪些核 + 要不要效率模式」，T14）。
+    ///
+    /// <para>
+    /// <b>默认为空集，而空集时 <see cref="Decide"/> 的行为与引入本功能前逐字一致</b>——
+    /// 这是"不做总开关、白名单即开关"（用户裁决）的落地点：清空白名单 = 整块功能关闭，
+    /// 且不会在决策路径上留下任何分支痕迹。
+    /// </para>
+    /// </summary>
+    public CpuRuleSet CpuRules { get; set; } = CpuRuleSet.Empty;
 
     /// <summary>是否处于暂停状态（PLAN §3.3 的「暂停 30 分钟」）。</summary>
     public bool IsPaused => Environment.TickCount64 < Interlocked.Read(ref _pausedUntilMs);
@@ -134,18 +146,30 @@ public sealed class PolicyEngine
         }
 
         var rules = role == PolicyRole.Foreground ? Profile.Foreground : Profile.Background;
-        if (rules.Count == 0)
+
+        // ---- 自定义规则优先（用户裁决：「自定义指定程序必须跑在指定的核心，优先级最高」）----
+        // 命中时**改写**档位规则而不是追加（追加会让同一个字段落地两次，先压制再解除，
+        // 中间那一瞬间进程真的被限速过，第一条的读回校验还会报 mismatch）。
+        // 未命中时 actions 与 rules 是同一个引用，走的是与改造前完全相同的路径。
+        var matched = CpuRules.Match(snapshot.Name);
+        var actions = matched is null ? rules : CpuRuleApplier.Rewrite(matched, role, rules);
+
+        if (actions.Count == 0)
         {
             return decision with
             {
+                CpuRule = matched?.Name,
                 Explanation = $"{Profile.Name} 档：{DescribeRole(role)} 无动作",
             };
         }
 
         return decision with
         {
-            Actions = rules,
-            Explanation = Explain(role),
+            Actions = actions,
+            CpuRule = matched?.Name,
+            Explanation = matched is null
+                ? Explain(role)
+                : Explain(role) + "；" + CpuRuleApplier.Describe(matched, role),
         };
     }
 
@@ -210,8 +234,11 @@ public sealed class PolicyEngine
     {
         if (role == PolicyRole.Foreground)
         {
+            // 措辞口径（T14）：PLAN 3.1 的"不动亲和性"对**档位**继续成立（档位规则表里
+            // 永远没有 AffinityMask，PolicyProfile.IsCompliant 盯着）；用户的自定义规则是
+            // 另一条路径，命中时这句说明后面会再拼上规则的说明。
             return $"{Profile.Name} 档前台：PriorityClass=HIGH(0x80) + 解除 EcoQoS(stateMask=0) + MemoryPriority=NORMAL(5)；"
-                   + "不动线程优先级/亲和性，不挂起进程（PLAN 3.1）";
+                   + "档位不动线程优先级/亲和性，不挂起进程（PLAN 3.1）";
         }
 
         var parts = string.Join("、", Profile.Background.Select(rule => rule.Reason));

@@ -56,7 +56,7 @@ public sealed class ForegroundInfo
 
     public string? WindowTitle { get; init; }
 
-    /// <summary>窗口矩形覆盖所在监视器（容差 2 px）——PLAN §3.3 全屏启发式。</summary>
+    /// <summary>窗口矩形覆盖所在监视器（容差见 <see cref="ForegroundInterop.FullscreenTolerancePx"/>）——PLAN §3.3 全屏启发式。</summary>
     public bool IsFullscreen { get; init; }
 
     /// <summary>前台窗口属于 ApplicationFrameHost 承载的 UWP，本记录已归到真实应用子进程。</summary>

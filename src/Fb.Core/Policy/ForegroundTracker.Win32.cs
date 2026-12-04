@@ -70,7 +70,10 @@ public sealed partial class ForegroundTracker : IDisposable
         return copied <= 0 ? null : new string(buffer, 0, copied);
     }
 
-    /// <summary>窗口矩形覆盖整个监视器（含任务栏区域）即视为全屏；容差 2 px。</summary>
+    /// <summary>
+    /// 窗口矩形覆盖整个监视器（含任务栏区域）即视为全屏。
+    /// 容差取 <see cref="ForegroundInterop.FullscreenTolerancePx"/>（唯一来源，当前 4 px），不在本地另写数值。
+    /// </summary>
     private static bool IsFullscreenWindow(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero || !ForegroundInterop.GetWindowRect(hwnd, out var rect))
