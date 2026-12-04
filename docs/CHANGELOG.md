@@ -1,5 +1,74 @@
 # 变更记录
 
+## v1.2.27 — 2026-12-04（固定高度输入框的文本区高度修复）
+
+这一版修一个**看得见的缺陷**：CPU 拓扑页「程序名」输入框**能点、能聚焦、能收字、Tab 也能把焦点移走，但屏幕上既不显示字符、也不显示插入光标**。根因不在输入链路，在**自定义 `TextBox` 模板**——文本承载区 `PART_ContentHost` 上多写了一层 `Margin="{TemplateBinding Padding}"`，与 WPF 自动写进内容宿主的 `Padding` 叠加成**二次扣减**：固定高度（`Height="30"`）下文本区高度被压到 **0**，文字与插入光标都无处绘制。本版删除该行，并把**工程文档里复制的同一写法**一并修正。
+
+**行为逻辑零变化**：输入、绑定、校验、规则保存、亲和性/效率模式的落地与恢复链 —— **逐字未改**；本轮**没有新增也没有删除任何测试用例**（仍是 **287** 条）。
+
+### 一、症状与根因
+
+| 项目 | 内容 |
+|---|---|
+| 症状 | 固定高度的输入框内**文字不显示、插入光标不可见**；但控件仍正常收字（UI Automation 读到的 `value` 与键盘输入一致）、仍能聚焦、Tab 可离开 |
+| 根因 | `src\Fb.App\App.xaml` 隐式 `TextBox` 模板里，`PART_ContentHost` 上写了 `Margin="{TemplateBinding Padding}"` |
+| 机制 | WPF **已经**把 `TextBox.Padding` 自动写进 `PART_ContentHost.Padding`；模板再叠一次 `Margin` 就是**二次扣减**。`(30 − 2 边框) − 18(自动 Padding) − 18(Margin) = −8`，钳到 **0** ⇒ 文本承载区 `ViewportHeight = 0` |
+| 对照 | 官方 `Aero2` 模板的 `PART_ContentHost` **既没有 `Margin` 也没有 `VerticalAlignment`**（用 `XamlWriter` 序列化本机真实模板复核） |
+| 修复 | 删除该 `Margin`；同处一并删除 `VerticalAlignment="{TemplateBinding VerticalContentAlignment}"`（控件**自身**在父容器中的对齐 ≠ **内容**在控件内的对齐，属属性误用）。原处留下注释写明「这两行不要加回来」与症状 |
+
+### 二、固定高度输入框的本地内边距
+
+删除多余的 `Margin` 后视口恢复正常，但 `Height="30"` 与全局 `Padding="12,9"` 仍有冲突：内容区只剩 `30 − 2 − 18 = 10px` < 行高 `17.96px`，文字会被裁掉一半。
+
+| 位置 | 改动 | 说明 |
+|---|---|---|
+| `src\Fb.App\Views\CpuPanelView.xaml`「程序名」输入框 | 本地 `Padding="12,4"`（**保留 `Height="30"`**） | 内容区 `20px ≥ 行高`，放得下一行并留 2px 余量；**框高与相邻控件的视觉关系零变化** |
+| 全局 `Padding="12,9"`（`App.xaml`） | **不动** | 设置页白名单输入框（高 38，内容区 18px）显示正常、无裁剪，无需改动；实测该框本次一并修好 |
+
+### 三、工程文档同步
+
+`docs\UI-GUIDE.md` 里**复制了同一处模板写法**（含那个 `Margin`）。本轮同步修正，并在原处留下注释，写明：这两行为什么不能加回来、加回来会怎样、症状长什么样、需要调高度时应当动**本地** `Padding` / `Height` 而不是内容宿主的外边距。
+
+### 四、真机实测（部署位 `「部署目录」\`）
+
+| 项目 | 结果 |
+|---|---|
+| 字符可见 | CPU 拓扑页「程序名」框内文字**清晰可见、不裁剪、垂直居中**（证据截图见交付报告 `_b1-inputfix-report.md` §6） |
+| 插入光标可见 | 框内**插入光标可见**；清空后光标仍在框内 |
+| Tab 导航 | 在输入框上按 Tab，焦点正常转移到「效率模式」复选框（UIA `hasKeyboardFocus=true`） |
+| 设置页白名单框 | 与全局模板共用，注入 `notepad` 后**清晰可见**、无裁剪（未回归） |
+| 离屏最小实验 | 窗口置于屏幕外（`ShowActivated=false`，不抢焦点），`RenderTargetBitmap` 取**真实像素**：官方模板 `ViewportHeight = 10` vs 修复前 `0` vs 修复后 `10`；变量隔离证明**元凶是 `Margin`、不是 `VerticalAlignment`** |
+
+### 五、验证
+
+| 项目 | 结果 |
+|---|---|
+| `build.ps1 -Target Test` | **287 / 287 passed, 0 failed. RESULT: PASS**（本轮未新增用例，一条未删） |
+| `build.ps1 -Target Build` | **0 警告 0 错误** |
+| 版本号 | 三处 csproj 统一 `1.2.27`（`Fb.App` 另有 `AssemblyVersion 1.2.27.0`） |
+| `package.ps1 -Target Publish` / `Verify` / `SelfTest` | 见 `docs\TEST-MATRIX.md` §51（逐条退出码与关键输出） |
+
+### 六、本轮仍未做（如实列出，**不要当成已完成**）
+
+1. **托盘图标未与应用图标统一**：`TrayService` 仍是自绘 `Path` 图标（同 v1.2.25 / v1.2.26）。
+2. **内存清理门禁里「键鼠必须 ≥5 分钟没动」这一条仍然没改**（同 v1.2.24 / v1.2.25 / v1.2.26）。
+3. **测试污染 F10 仍在**：每跑一次 `-Target Test` 会往真实 `sessions\` 目录写门禁碎片文件（测试自身副作用，不影响产品运行）。
+4. **模板层无自动化单测**：`Fb.Tests` 不引 `Fb.App`，本轮改动全在 XAML。取证方式是**离屏最小 WPF 实验（真实像素）+ 部署位真机实测（UIA + 截图）**，两者都在上文列出。
+5. 深色下键盘焦点环对比度仍为 **1.38**；`assets\screenshots\` 里的 README 配图仍是 v1.2.22 的实机像素，本轮未重抓。
+
+### 七、交付表
+
+| 项目 | 值 |
+|---|---|
+| 版本 | 1.2.27（`FileVersion 1.2.27.0`，`ProductVersion 1.2.27+37d1e57`） |
+| 文件大小 | 163,756,540 字节（156.2 MB） |
+| SHA256 | `6e3ea168af8a52d3d902f6b0aed200f92f996e70b63aeeac451d8540384715e1`（与交付目录实文件 `Get-FileHash` 复核一致） |
+| 便携包 | `ForegroundBooster-portable-win-x64.zip` 65,901,217 字节（62.8 MB） |
+| 构建时间 | 2026-12-04 13:45:11（本轮 Publish 时间戳） |
+| 交付目录 | `「交付目录」\`（四件：exe / zip / `SHA256.txt` / `如何运行.txt`） |
+| 部署位 | `「部署目录」\`（旧版备份 `.bak-1227`；`FileVersion 1.2.27.0`，**图标资源经 `ExtractAssociatedIcon` 实测可提取**） |
+| 远端 | 本次发布提交已推送 `origin/main`；GitHub Release **v1.2.27**（附件：`ForegroundBooster-portable-win-x64.zip` + `ForegroundBooster.exe`） |
+
 ## v1.2.26 — 2026-12-04（核心选择器的术语与信息层级统一）
 
 这一版只动**看得见的部分**：CPU 拓扑页核心选择器的**按钮文案**与**分组信息层级**，统一到本项目既有的「性能核 / 能效核」术语体系与呈现方式；另有一处去掉「游戏」专用预设的措辞、三份公开文档的同步，以及项目内一份内部草案的移出。

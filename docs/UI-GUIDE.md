@@ -841,8 +841,17 @@ Themes/
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="10" SnapsToDevicePixels="True">
-          <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+          <!-- 这两行**不要**加回来（2026-12-04 踩过的坑）：
+               · Margin="{TemplateBinding Padding}" —— WPF **已经**会把 TextBox.Padding 自动写进
+                 PART_ContentHost.Padding，这里再叠一次 Margin 就是**二次扣减**。在固定高度的
+                 输入框上（例如 Height="30" + Padding="12,9"）会把可用视口压到 **0**，
+                 症状是"框能点、能聚焦、Tab 能移走焦点，但**打不进字、也看不到插入光标**"
+                 （字其实进了 TextBox，只是没地方绘制）。
+               · VerticalAlignment="{TemplateBinding VerticalContentAlignment}" —— 控件自身在父
+                 容器中的对齐 ≠ 内容在控件内的对齐，属属性误用。
+               正确做法：只保留 Focusable 与两个滚动条设置；需要控制高度时，用**本地**
+                 Padding 或 Height 来调，不要动 PART_ContentHost 的外边距。 -->
+          <ScrollViewer x:Name="PART_ContentHost"
                         Focusable="False"
                         HorizontalScrollBarVisibility="Hidden"
                         VerticalScrollBarVisibility="Hidden" />

@@ -1,6 +1,6 @@
-# ForegroundBooster（前台增效器）用户手册 v1.2.26
+# ForegroundBooster（前台增效器）用户手册 v1.2.27
 
-适用对象：`<交付目录>\ForegroundBooster.exe`（自包含单文件，win-x64，版本 1.2.26）
+适用对象：`<交付目录>\ForegroundBooster.exe`（自包含单文件，win-x64，版本 1.2.27）
 配套文档：`README.md`（这是什么 / 怎么构建）、`docs\TEST-MATRIX.md`（测试矩阵实测结果）、
 `如何运行.txt`（最短上手，和 exe 放在一起）
 
@@ -187,7 +187,7 @@
 - 默认关闭；不确定就不要开。
 
 ### 6.6 关于（v1.2 新增）
-- 显示程序名「前台增效器」、版本号（当前 `1.2.26`）、**数据目录** `%LOCALAPPDATA%\ForegroundBooster\`
+- 显示程序名「前台增效器」、版本号（当前 `1.2.27`）、**数据目录** `%LOCALAPPDATA%\ForegroundBooster\`
   （配置、快照、日志都在它下面）、**当前日志目录**（日志级别为 `Off` 时显示「日志已关闭」）。
 - 这两个路径框可以选中复制，排查问题时直接贴给别人。
 - 版本号的唯一来源是 `Fb.App.csproj` 的 `<Version>`；启动日志里的 `event=app-start version=` 与

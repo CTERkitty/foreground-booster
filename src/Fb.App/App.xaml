@@ -507,8 +507,13 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="10" SnapsToDevicePixels="True">
-                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                <!-- 不要在这里写 Margin="{TemplateBinding Padding}"：WPF 已经把 TextBox.Padding
+                                     自动写进 PART_ContentHost.Padding，再 Margin 一次就是二次扣减 —— 固定高度的
+                                     输入框内容区会被压到 0，文字和插入光标都画不出来（CPU 拓扑页「程序名」就是这
+                                     么废掉的）。官方 Aero2 模板同样只写下面的 Focusable + 两个滚动条。
+                                     也不要绑 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"：
+                                     那是「内容对齐」，不是「容器自身对齐」。 -->
+                                <ScrollViewer x:Name="PART_ContentHost"
                                               Focusable="False" HorizontalScrollBarVisibility="Hidden"
                                               VerticalScrollBarVisibility="Hidden" />
                             </Border>

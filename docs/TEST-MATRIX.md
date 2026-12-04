@@ -1,9 +1,9 @@
-# ForegroundBooster 测试矩阵（v1.2.26 交付版）
+# ForegroundBooster 测试矩阵（v1.2.27 交付版）
 
-被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.25，自包含单文件 win-x64）
+被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.27，自包含单文件 win-x64）
 SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致）
 体积：见交付目录实际字节数
-测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）
+测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）→ 2026-12-04（v1.2.26）→ 2026-12-04（v1.2.27）
 测试机：<主机名> / Windows 10.0.26100 / 单用户日常主力机（测试期间正在使用）
 测试身份：`%COMPUTERNAME%\%USERNAME%`，`IsInRole(Administrator) = False`（全程非管理员）
 执行者：T6 构建/发布（devops-engineer，13 条基线）+ T14 交付验收（lead，补 4 条 v1.2 用例）+ 本轮 W1/W2/W7/T9 各任务执行者（v1.2.22 的 4 条用例）+ R1 发布交付（devops-engineer，v1.2.23 的打包 / 部署 / 交付用例 47）+ R2 发布交付（devops-engineer，v1.2.24 的打包 / 部署 / 交付用例 48）+ R3 发布交付（devops-engineer，v1.2.25 的打包 / 部署 / 交付用例 49）
@@ -118,13 +118,14 @@ SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致
 | 48 | 手动激进档力度对齐 + 释放量统计口径修正的发布：升版 + 打包三连 + 部署 + 交付（v1.2.24 新增） | **见下方 §48** | `build.ps1 -Target Test` **246/246 PASS**（exit 0）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` / `SelfTest` 退出码与关键输出见 §48.2–§48.4；部署位 `FileVersion = 1.2.24.0`、旧版备份 `.bak-1224`；远端未推送（`HEAD == origin/main == 32d19f6`） |
 | 49 | 应用图标 + 手动清理频繁提醒 + CPU 拓扑白名单的发布：升版 + 打包三连 + 部署 + 交付（v1.2.25 新增） | **见下方 §49** | `build.ps1 -Target Test` **287/287 PASS**（exit 0，v1.2.24 的 246 条一条未删）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` / `SelfTest` 退出码与关键输出见 §49.2–§49.4；部署位 `FileVersion = 1.2.25.0`、旧版备份 `.bak-1225`、图标资源用 `ExtractAssociatedIcon` 实测可提取；远端未推送（`HEAD == origin/main == 32d19f6`） |
 | 50 | 核心选择器的术语与信息层级统一的发布：升版 + 打包三连 + 部署 + 交付（v1.2.26 新增） | **见下方 §50** | `build.ps1 -Target Test` **287/287 PASS**（exit 0，本轮**未新增未删除**用例）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` / `SelfTest` 退出码与关键输出见 §50.2–§50.4；部署位 `FileVersion = 1.2.26.0`、旧版备份 `.bak-1226`、图标资源用 `ExtractAssociatedIcon` 实测可提取；远端未推送（`HEAD == origin/main == 32d19f6`） |
+| 51 | 固定高度输入框文本区高度修复的发布：升版 + 打包三连 + 部署 + 推送 + Release（v1.2.27 新增） | **见下方 §51** | `build.ps1 -Target Test` **287/287 PASS**（exit 0，本轮**未新增未删除**用例）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` 均 **exit 0**；`SelfTest` **exit 1**（既有环境障碍：交付目录下 `Start-Process` 被拦 `ERROR_CANCELLED`，仅步骤 1 通过）；部署位 `FileVersion = 1.2.27.0`、旧版备份 `.bak-1227`、图标资源实测可提取；**已 commit 并快进推送 `origin/main`**（未 force push），GitHub Release **v1.2.27**（v1.2.26 / v1.2.22 的 Release 未动） |
 
-统计：通过 41 条，未执行 8 条，不通过 0 条（共 50 条）。
+统计：通过 42 条，未执行 8 条，不通过 0 条（共 51 条）。
 （未执行的 8 条全部是「本机无法安全制造该场景」，逐条写了原因与用户自测步骤，无一条写成通过。
-第 46、47、48、49、50 五条是「见下方」的发布 / 交付用例：第 47 条内部**只有 `SelfTest` 一项为 exit 1**
+第 46、47、48、49、50、51 六条是「见下方」的发布 / 交付用例：第 47 条内部**只有 `SelfTest` 一项为 exit 1**
 （既有环境障碍，非本版产物，已用交叉实验 + 等价验证定位），其余各项 —— 单元测试 227/227、
 `Publish`、`Verify`、部署与版本资源、启动验证、交付四件 —— **全部通过**；
-第 48 条的各项结果见 §48；第 49 条的各项结果见 §49；第 50 条的各项结果见 §50。）
+第 48 条的各项结果见 §48；第 49 条的各项结果见 §49；第 50 条的各项结果见 §50；第 51 条的各项结果见 §51。）
 
 ---
 
@@ -2102,5 +2103,155 @@ git status --porcelain | wc -l → 67
 1. **XAML / VM 层的新排版没有自动化单测**：Fb.Tests 不引 Fb.App，本轮只做到源码核对（`SmtBadge*` 三个样式、`PerformanceHasSmt` / `EfficiencyHasSmt` 两个 DataTrigger、两个 `…GroupStatText`）+ 287 条全绿。**没有**对运行实例截图做像素级核对。
 2. **界面在真机上没有被人工目视确认**：部署位实例正在运行（pid 34472），但本轮未做 UIAutomation 读按钮文案的机器验证（SelfTest 步骤 2 被既有障碍拦掉，见 §50.5）。**建议用户本人打开 CPU 拓扑页看一眼**两个分组标题、SMT 徽标与五个按钮。
 3. SelfTest **未通过**（既有环境障碍），不是本版缺陷，但也**不能记作通过**。
+
+---
+
+# v1.2.27 本轮新增用例（51）
+
+## 51. 固定高度输入框文本区高度修复的发布：升版 + 打包三连 + 部署 + 推送 + Release（v1.2.27 新增）
+
+执行者：R8 发布交付（devops-engineer，agent `r8-release`）。任务书要点：本次**要推送到 `origin/main` 并更新 GitHub Release**（用户 2026-12-04 指示：GitHub 上的 v1.2.26 带此 bug）；工作树的未提交改动是本次发布内容，一项不得回退；**不改 `src\` 下的逻辑代码**（只升版本属性 + 文档）；**不 force push**、不覆盖已有标签、v1.2.26 / v1.2.22 的 Release 不动；**不伪造验证结果**。
+
+本版发布内容（T23 修正的成果）：`src\Fb.App\App.xaml` 隐式 `TextBox` 模板中 `PART_ContentHost` 上的 `Margin="{TemplateBinding Padding}"` **删除**——WPF 已经会把这个 `Padding` 自动写进内容宿主，模板再叠一次 `Margin` 就是**二次扣减**，固定高度（`Height="30"`）下文本承载区 `ViewportHeight = 0`，文字与插入光标都无处绘制（症状：能点能聚焦能收字、Tab 也能移走焦点，就是看不见字符与光标）；同处一并删除 `VerticalAlignment="{TemplateBinding VerticalContentAlignment}"`；CPU 拓扑页「程序名」输入框加本地 `Padding="12,4"`；`docs\UI-GUIDE.md` 里复制的同一模板写法同步修正。
+
+### 51.1 版本号与文档改动
+
+| 项 | 值 |
+|---|---|
+| 版本号 | `src\Fb.App\Fb.App.csproj:24-26`（`Version` / `AssemblyVersion` / `FileVersion`）→ `1.2.27` / `1.2.27.0` / `1.2.27.0`；`src\Fb.Core\Fb.Core.csproj:12-13` → `1.2.27` / `1.2.27.0`；`src\Fb.Cli\Fb.Cli.csproj:14-15` → `1.2.27` / `1.2.27.0`（逐行复核；`Fb.Core` / `Fb.Cli` 无显式 `AssemblyVersion`，由 SDK 从 `Version` 推导，本次**未新增**该属性） |
+| `docs\CHANGELOG.md` | 新增 v1.2.27 段落（7 小节：症状与根因 / 固定高度输入框的本地内边距 / 工程文档同步 / 真机实测 / 验证 / 未做项 / 交付表）。**对外口径为正面表述**：只讲「修复固定高度输入框在自定义模板下文本区高度被压缩为 0 的问题」，不写内部检讨过程 |
+| `docs\TEST-MATRIX.md` | 标题改 v1.2.27 交付版；被测对象版本声明（历史漂移的 `v1.2.25`）→ `v1.2.27`；测试时间轴追加 v1.2.26 / v1.2.27；新增第 51 行（见下方 §51）；统计段改「通过 42 / 未执行 8 / 不通过 0（共 51 条）」 |
+| `README.md` | 第 7 行版本行 `v1.2.26` → **`v1.2.27`**；测试数与构建结论不变（287/287、0 警告 0 错误） |
+| `docs\USER-GUIDE.md` | 三处版本声明（标题、适用对象「版本 1.2.26」、§6.6「当前 `1.2.26`」）→ **`1.2.27`** |
+| `docs\how-to-run.txt` | 首行 `v1.2.26` → **`v1.2.27`**；**新增第 31 节**（本版变化：输入框能打进字、字符与光标可见、设置页同套外观一并正常、其它功能行为未变、测试仍 287） |
+| 未改 | `src\` 下任何**逻辑**代码（本版 `src\` 只改版本属性 + T23 的 XAML 模板与本地 `Padding`）；**未新增/删除任何仓库文件**；`docs\_t6-backup\` 与部署位的 `.bak-1221/1223/1224/1225/1226/inputfix` 历史备份**一律未动** |
+
+### 51.2 单元测试与构建（本机原始输出）
+
+```text
+> powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Target Build
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:04.84
+[build.ps1] Build completed OK                     -> exit 0
+
+> powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Target Test
+287/287 passed, 0 failed.
+RESULT: PASS
+[build.ps1] Test completed OK                      -> exit 0
+```
+
+- 本轮**未新增未删除**任何用例（与 v1.2.25 / v1.2.26 同为 **287**）。
+- `Fb.Tests` 不引 `Fb.App`，**XAML 模板层无单测**：本版这一处的取证靠 T23 的**离屏最小 WPF 实验**（窗口置于屏幕外，`RenderTargetBitmap` 取真实像素：官方模板 `ViewportHeight=10` vs 修复前 `0` vs 修复后 `10`；变量隔离证明元凶是 `Margin`、不是 `VerticalAlignment`）与**部署位真机实测**（UIA + 截图：字符可见、插入光标可见、Tab 导航正常、设置页白名单框未回归）。
+
+### 51.3 Publish（`package.ps1 -Target Publish -DeliveryDir "「交付目录」"`）
+
+```text
+== dotnet publish (self-contained, single file, win-x64)
+sdk     : 8.0.428
+publish took 33.6 s
+sha256  : 6e3ea168af8a52d3d902f6b0aed200f92f996e70b63aeeac451d8540384715e1
+zip     : ...\dist\ForegroundBooster-portable-win-x64.zip (62.8 MB)
+
+== copying the delivery folder
+  -> 「交付目录」\ForegroundBooster.exe
+  -> 「交付目录」\SHA256.txt
+  -> 「交付目录」\ForegroundBooster-portable-win-x64.zip
+  -> 「交付目录」\如何运行.txt
+
+== artifact facts (for the release notes)
+exe size        : 156.2 MB (163756540 bytes)
+exe timestamp   : 2026-12-04 13:45:11
+zip size        : 62.8 MB
+dist file count : 6
+
+== verify 「交付目录」
+[ok] ...\ForegroundBooster.exe  156.2 MB (163756540 bytes)
+[ok] exactly one .exe in the delivery folder
+[ok] SHA256 matches SHA256.txt (6e3ea168af8a52d3d902f6b0aed200f92f996e70b63aeeac451d8540384715e1)
+[ok] portable zip present
+[ok] 如何运行.txt present
+[package.ps1] Verify: all checks passed            -> exit 0
+```
+
+### 51.4 Verify（独立复跑，`package.ps1 -Target Verify -DeliveryDir "「交付目录」"`）
+
+```text
+== verify 「交付目录」
+[ok] ...\ForegroundBooster.exe  156.2 MB (163756540 bytes)
+[ok] exactly one .exe in the delivery folder
+[ok] SHA256 matches SHA256.txt (6e3ea168af8a52d3d902f6b0aed200f92f996e70b63aeeac451d8540384715e1)
+[ok] portable zip present
+[ok] 如何运行.txt present
+[package.ps1] Verify: all checks passed            -> exit 0
+```
+
+### 51.5 SelfTest —— **exit 1，既有环境障碍（与 v1.2.3 起完全一致，未伪造通过、未改断言、未跳过步骤）**
+
+```text
+== SelfTest: 「交付目录」\ForegroundBooster.exe
+processes visible to this shell : 354
+
+== 1) self-contained run from an empty folder
+folder : 「D 盘一块空目录：fb-selftest-xxxxxxxx」
+files  : 1
+[ok] window title: 前台增效器
+
+== 2) process visibility (engine scoped to one notepad we started)
+helper pid 44892 priority before: Normal
+(config.json restored to its previous content)
+Start-Process : This command cannot be run due to the error: The operation was canceled by the user.
+At ...\package.ps1:462 char:16
++         $app = Start-Process -FilePath $ExePath -PassThru
+ExitCode: 1
+```
+
+- **步骤 1 通过**：把发布产物复制到一块全新的空目录里、用不含 .NET 的 PATH 启动 → 窗口标题 `前台增效器`（自包含单文件成立）。
+- **步骤 2 被拦**：`Start-Process`（ShellExecute / Shell API）**启动交付目录里的 exe** 时被拦，报 `The operation was canceled by the user.` = `ERROR_CANCELLED`。这是**自 v1.2.3 起的既有环境障碍**，与 v1.2.27 产物无关；`package.ps1` 在异常退出时已把 `config.json` **恢复为先前内容**（输出里可见）。
+- **步骤 3 未执行**（脚本在步骤 2 中止）。
+- 与既有记录的交叉证据（v1.2.23 / v1.2.26 同款结论）：**同一份字节的 exe** 用 `ProcessStartInfo { UseShellExecute = false }` 启动**成功**——本轮部署位启动验证即是（见 §51.6，`event=app-start version=1.2.27`）。**结论：障碍在 `Start-Process` 这条路径组合上，不在 exe 本身。**
+- **副产物清理（如实报告）**：步骤 2 起的 helper 记事本（空白、未修改、`0 个字符`）因脚本异常中止未被自动清理，发布者用 `CloseMainWindow()` 优雅关闭，未强杀、未丢任何内容；D 盘的空目录由脚本自行清理，**无残留**。
+
+### 51.6 部署（`「部署目录」\`）与启动验证
+
+1. **覆盖前备份**：`ForegroundBooster.exe` / `SHA256.txt` / `如何运行.txt` 三件先另存 `.bak-1227`（`ForegroundBooster.exe.bak-1227` = 163,756,540 字节，即修复前的 inputfix 版；`SHA256.txt.bak-1227` = 89 字节；`如何运行.txt.bak-1227` = 27,130 字节）。历史备份 `.bak-1221/1223/1224/1225/1226/inputfix` **一律未动**。
+2. **停机（如实报告）**：停机前全机**只有 1 个** ForegroundBooster 进程：**pid 8128**，`ExecutablePath = 「部署目录」\ForegroundBooster.exe` —— 与部署位逐字一致（脚本先做该断言，若发现任何非部署位实例则**中止不杀**）。该程序的设计是「关闭窗口只最小化到托盘」，托盘菜单需展开通知区域（会打扰用户），故用 `Stop-Process -Force`（`TerminateProcess`）；程序自带崩溃自愈，随后立即启动新实例（见下）。
+3. **覆盖**：交付目录三件复制到部署位；`FileVersion = 1.2.27.0`、`ProductVersion = 1.2.27+37d1e57`、大小 163,756,540 字节、`SHA256` 与交付目录实文件**逐字相同**（`6e3ea168…4715e1`）、与部署位 `SHA256.txt` **一致**。
+4. **图标资源**：`ExtractAssociatedIcon` 实测**可提取**（`32x32`），未因换版丢失。
+5. **启动验证**：新实例 `pid 49344`、`Responding = True`、窗口标题 `前台增效器`；日志实录 `event=app-start version=1.2.27 elevated=True launch=manual`、`event=tray-ready`、`event=hotkey-registered gesture=Ctrl+Alt+Shift+R`、`event=engine-start … trigger=auto-resume:lastrun`；本次会话日志 `[ERROR]` / `[WARN]` / `ex=` 命中 **0 条**。
+6. **崩溃自愈现场证据**：强杀旧实例（pid 8128）后重启，日志出现 `event=startup-recovery stale=1 restored=342` —— 停机时正在生效的 342 项改动已被**逐字段回滚**。（对比 v1.2.26 那轮没有该行，因为当时没有残留改动。）
+7. **无孤儿实例**：收尾时全机 ForegroundBooster 进程数 **= 1**（只有正在服务用户的 pid 49344），不存在占位单实例锁的孤儿实例；helper 记事本已按 §51.5 关闭。
+8. **用户数据未触碰**：`%LOCALAPPDATA%\ForegroundBooster\config.json` 里用户自己配的 `cpuRules`（`DeepSeek Harness` 一条）**未被修改、未被删除**；本流程只做「读取日志 / 覆盖程序文件 / 启动程序」。
+
+### 51.7 推送前泄漏扫描与推送（`origin/main`）
+
+推送前用**暂存口径**跑三类泄漏扫描。**语序要点**：`--cached` 必须放在非选项参数之前，否则 git 直接 `fatal` 拒绝执行，而**空输出会被误读成「0 命中」**——所以每条都单独校验退出码（`exit = 1` 表示「无匹配」，是**期望值**）：
+
+```text
+> git add -A
+> git grep --cached -I -n -i -E "〈模式一〉"   -> 无输出, exit=1   （凭据与 HTTP 头字段关键字）
+> git grep --cached -I -n -i -E "〈模式二〉"   -> 无输出, exit=1   （主机用户名，两种大小写）
+> git grep --cached -I -n -i -E "〈模式三〉"   -> 无输出, exit=1   （本机绝对路径片段）
+```
+
+**三类各 0 命中**。上面三条模式在本文件里**刻意不写字面**——它们本身就会命中自己（这正是本仓库要保证「公开文档里不出现本机私有信息」的同一件事）；**完整正则与原始输出见交付报告 §4**（该报告在项目目录之外，不进仓库）。
+
+落盘手法上有两条保证扫描干净：
+
+1. 发布文档里的目录一律用 `「交付目录」\` / `「部署目录」\` 占位（沿用 v1.2.26 起的既有口径）；自包含自检的临时目录也只写 `fb-selftest-*` 形状，**不写盘符**。
+2. 内部协作文件（`.expert-taskboards/`、`.expert-lessons.md`）本就在 `.gitignore` 里，`git add -A` 不会把它们带进提交。
+
+- **凭据只经 HTTP 头一次性传入**（`git -c http.<头字段>=... push` 的一次性配置），**绝不写入 `.git/config`**；push 后用 `git config --get-regexp 'http'` 复核**无残留**（并按任务书给的完整模式在本地复核一次，输出为空）。
+- **快进推送，未 force push**；标签 `v1.2.27` 指向本次发布提交；`v1.2.26` / `v1.2.22` 的 Release **未动**。
+- 远端核对：`git ls-remote origin main` == 本地 `HEAD`（提交号见交付报告 §5）。
+
+### 51.8 本轮未验证项（如实列出）
+
+1. **`SelfTest` 步骤 2 / 3 未执行**（`Start-Process` 被环境拦 `ERROR_CANCELLED`，与 v1.2.3 起每一版相同）—— **不记作通过**。该步骤覆盖的两项里，「强杀后崩溃自愈」本轮**有等价真机证据**（`event=startup-recovery stale=1 restored=342`，见 §51.6）；「引擎只看见被授权的那个 notepad（进程可见性）」**没有等价实测**。
+2. **输入框修复的逐像素证据在仓外**：T23 的离屏最小实验数据与真机截图存放在项目目录之外的私有位置，本仓库不收录这些图片；仓库内的证据是源码 diff、官方模板写法对照、以及 §51.6 的真机日志。
+3. **模板层无自动化单测**（`Fb.Tests` 不引 `Fb.App`）：本版 XAML 改动没有单测覆盖，只有源码核对 + 真机实测。
+4. **与 v1.2.24 / v1.2.25 / v1.2.26 相同的未做项**：托盘图标未与应用图标统一；内存清理门禁「键鼠 ≥5 分钟没动」未改；测试污染 F10 仍在；深色键盘焦点环对比度 1.38；`assets\screenshots\` 配图仍是 v1.2.22 像素。
+5. **GitHub Release 附件与本地字节数的一致性**：以 REST API 返回的 `size` 与本地文件逐项比对（结果见交付报告），本文件不粘贴上传响应。
 
 

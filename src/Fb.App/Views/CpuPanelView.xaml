@@ -258,8 +258,10 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <!-- Height=30 时内容区只有 30-2(边框)-上下 Padding：用全局的 12,9 只剩 10px，一行文字
+                             （行高≈18px）会被裁掉一半；这里降到 12,4，内容区 20px 放得下一行，框高不变。 -->
                         <TextBox Grid.Column="0" Text="{Binding RuleName, UpdateSourceTrigger=PropertyChanged}"
-                                 VerticalContentAlignment="Center" Height="30" />
+                                 VerticalContentAlignment="Center" Padding="12,4" Height="30" />
                         <CheckBox Grid.Column="1" Content="效率模式" Margin="12,0,0,0"
                                   VerticalAlignment="Center"
                                   IsChecked="{Binding RuleEco, Mode=TwoWay}" />
