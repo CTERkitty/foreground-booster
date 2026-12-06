@@ -288,6 +288,47 @@ public sealed class DockSpring
     }
 
     /// <summary>
+    /// 设定新目标，并在<b>目标方向与当前速度相反</b>时按 <paramref name="reverseKeep"/> 衰减速度。
+    /// </summary>
+    /// <remarks>
+    /// <para><b>为什么需要它（T25 第三轮）</b>：本类的核心语义是"重设目标不动速度"
+    /// （<see cref="SpringTo(double, DockSpringDescription)"/>，规格 §2.1 的 <c>springTo</c>）——
+    /// 这对"手指每帧推进目标"是必须的。但**点击**是另一回事：用户快速连点不同项时，每次按下
+    /// 都把目标换到另一项；若此时速度仍指向旧目标，弹簧必须先"刹车"再倒车，透镜于是先朝旧
+    /// 方向多走一段再折返。离屏实测（真实 WPF、逐帧采样 _lensPos）：100 ms 间隔、跨全条
+    /// 0↔4 来回时，反方向累积位移 40.6 px、单帧最大位移 19.5 px、速度反号 5 次；而 600 ms
+    /// 从容点击同样来回只有 2.3 px、0 次反号。清掉这段反向动量后，透镜从当前点直接朝新目标加速。
+    /// </para>
+    /// <para><b>与规格的关系</b>：上游 Flutter 规格未定义"点击重定向"这一场景的速度处理
+    /// （其 <c>springTo</c> 一律保留速度），所以这不是改写规格参数，而是规格未覆盖处的补充；
+    /// <see cref="DockSprings.TravelSpring"/> 的 duration/bounce 一律不动。
+    /// </para>
+    /// <para>只影响"反向重定向"这一刻：目标方向与速度同向（含速度为 0）时，行为与
+    /// <see cref="SpringTo(double, DockSpringDescription)"/> 逐位一致。</para>
+    /// </remarks>
+    /// <param name="target">新目标值。</param>
+    /// <param name="description">新弹簧参数。</param>
+    /// <param name="reverseKeep">反向速度保留比例：0 = 清零（默认），1 = 等价于保留（即 <see cref="SpringTo(double, DockSpringDescription)"/>）。</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="reverseKeep"/> 超出 [0,1] 时抛出。</exception>
+    public void SpringToRetarget(double target, DockSpringDescription description, double reverseKeep = 0.0)
+    {
+        if (!double.IsFinite(reverseKeep) || reverseKeep < 0.0 || reverseKeep > 1.0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(reverseKeep), reverseKeep, "Reverse keep must be within [0, 1].");
+        }
+
+        double direction = target - _value;
+        if (direction * _velocity < 0.0)
+        {
+            _velocity *= reverseKeep;
+        }
+
+        _description = description;
+        _target = target;
+        _resting = false;
+    }
+
+    /// <summary>
     /// 立刻跳到位（规格 §2.1 的 <c>jumpTo</c>）：值直接赋值、速度清零、状态变为静止。
     /// <para>上游用途：悬停首帧直接到位（避免从 0 滑入）、<c>_glowSpread.jumpTo(0)</c>。</para>
     /// </summary>

@@ -1,9 +1,9 @@
-# ForegroundBooster 测试矩阵（v1.2.27 交付版）
+# ForegroundBooster 测试矩阵（v1.2.28 交付版）
 
-被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.27，自包含单文件 win-x64）
+被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.28，自包含单文件 win-x64）
 SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致）
 体积：见交付目录实际字节数
-测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）→ 2026-12-04（v1.2.26）→ 2026-12-04（v1.2.27）
+测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）→ 2026-12-04（v1.2.26）→ 2026-12-04（v1.2.27）→ 2026-12-06（v1.2.28）
 测试机：<主机名> / Windows 10.0.26100 / 单用户日常主力机（测试期间正在使用）
 测试身份：`%COMPUTERNAME%\%USERNAME%`，`IsInRole(Administrator) = False`（全程非管理员）
 执行者：T6 构建/发布（devops-engineer，13 条基线）+ T14 交付验收（lead，补 4 条 v1.2 用例）+ 本轮 W1/W2/W7/T9 各任务执行者（v1.2.22 的 4 条用例）+ R1 发布交付（devops-engineer，v1.2.23 的打包 / 部署 / 交付用例 47）+ R2 发布交付（devops-engineer，v1.2.24 的打包 / 部署 / 交付用例 48）+ R3 发布交付（devops-engineer，v1.2.25 的打包 / 部署 / 交付用例 49）
@@ -120,12 +120,16 @@ SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致
 | 50 | 核心选择器的术语与信息层级统一的发布：升版 + 打包三连 + 部署 + 交付（v1.2.26 新增） | **见下方 §50** | `build.ps1 -Target Test` **287/287 PASS**（exit 0，本轮**未新增未删除**用例）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` / `SelfTest` 退出码与关键输出见 §50.2–§50.4；部署位 `FileVersion = 1.2.26.0`、旧版备份 `.bak-1226`、图标资源用 `ExtractAssociatedIcon` 实测可提取；远端未推送（`HEAD == origin/main == 32d19f6`） |
 | 51 | 固定高度输入框文本区高度修复的发布：升版 + 打包三连 + 部署 + 推送 + Release（v1.2.27 新增） | **见下方 §51** | `build.ps1 -Target Test` **287/287 PASS**（exit 0，本轮**未新增未删除**用例）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` 均 **exit 0**；`SelfTest` **exit 1**（既有环境障碍：交付目录下 `Start-Process` 被拦 `ERROR_CANCELLED`，仅步骤 1 通过）；部署位 `FileVersion = 1.2.27.0`、旧版备份 `.bak-1227`、图标资源实测可提取；**已 commit 并快进推送 `origin/main`**（未 force push），GitHub Release **v1.2.27**（v1.2.26 / v1.2.22 的 Release 未动） |
 
-统计：通过 42 条，未执行 8 条，不通过 0 条（共 51 条）。
+| 52 | Dock 连点折返跳动 + 右键菜单四角直角残留的发布：升版 + 打包 + 部署 + 提交（v1.2.28 新增） | **见下方 §52** | `build.ps1 -Target Test` **309/309 PASS**（exit 0；287 → 309，**+22 条**：`SpringToRetarget` 10 条 + `HoverLean` 12 条，一条未删）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` 均 **exit 0**（Verify 五项全 `[ok]`）；部署位 `FileVersion = 1.2.28.0`、旧版备份 `.bak-1228`、SHA256 三方逐字相同；**已 commit，未推送 / 未打 tag / 未建 Release**；**本轮未启动程序**（启动确认由编排者收尾） |
+
+统计：通过 42 条，未执行 8 条，不通过 0 条（共 52 条）。
 （未执行的 8 条全部是「本机无法安全制造该场景」，逐条写了原因与用户自测步骤，无一条写成通过。
-第 46、47、48、49、50、51 六条是「见下方」的发布 / 交付用例：第 47 条内部**只有 `SelfTest` 一项为 exit 1**
+第 46、47、48、49、50、51、52 七条是「见下方」的发布 / 交付用例：第 47 条内部**只有 `SelfTest` 一项为 exit 1**
 （既有环境障碍，非本版产物，已用交叉实验 + 等价验证定位），其余各项 —— 单元测试 227/227、
 `Publish`、`Verify`、部署与版本资源、启动验证、交付四件 —— **全部通过**；
-第 48 条的各项结果见 §48；第 49 条的各项结果见 §49；第 50 条的各项结果见 §50；第 51 条的各项结果见 §51。）
+第 48 条的各项结果见 §48；第 49 条的各项结果见 §49；第 50 条的各项结果见 §50；第 51 条的各项结果见 §51；
+第 52 条的各项结果见 §52 —— 其中「启动验证」一项本轮**未做**（发布口径：部署完成后由编排者确认再启动），
+已在 §52.6 如实列出，**不记作通过**。）
 
 ---
 
@@ -2253,5 +2257,148 @@ ExitCode: 1
 3. **模板层无自动化单测**（`Fb.Tests` 不引 `Fb.App`）：本版 XAML 改动没有单测覆盖，只有源码核对 + 真机实测。
 4. **与 v1.2.24 / v1.2.25 / v1.2.26 相同的未做项**：托盘图标未与应用图标统一；内存清理门禁「键鼠 ≥5 分钟没动」未改；测试污染 F10 仍在；深色键盘焦点环对比度 1.38；`assets\screenshots\` 配图仍是 v1.2.22 像素。
 5. **GitHub Release 附件与本地字节数的一致性**：以 REST API 返回的 `size` 与本地文件逐项比对（结果见交付报告），本文件不粘贴上传响应。
+
+---
+
+# v1.2.28 本轮新增用例（52）
+
+## 52. Dock 连点折返跳动 + 右键菜单四角直角残留的发布：升版 + 打包 + 部署 + 提交（v1.2.28 新增）
+
+执行者：R9 发布交付（devops-engineer，agent `r9-release`）。任务书要点：本轮**只做到本机 commit** —— **不 push、不打 tag、不建 GitHub Release**（远端收尾由编排者处理，涉及凭据）；工作树里 7 项已完成并已验证的改动是本次发布内容，**一项不得修改、不得回退**；**不改任何源码或测试代码**（只升版本属性 + 文档）；**禁止 `git checkout --` / `git restore` / `git clean` / `git stash`**。
+
+本版发布轮内容（三处协同 + 一处模板）：
+
+1. `src\Fb.Core\DockSprings.cs`：新增 `DockSpring.SpringToRetarget(target, description, reverseKeep = 0.0)` —— 新目标与当前速度**反向**时按 `reverseKeep` 衰减速度（默认清零），**同向（含速度为 0）时与 `SpringTo` 逐位一致**；`ReverseKeep` 越界抛 `ArgumentOutOfRangeException`。
+2. `src\Fb.Core\DockGeometry.cs`：新增 `HoverLean` / `SmoothStep01` / `HoverWeight` / `HoverLensClearance` —— 悬停磁吸由 `Math.Round`（跨两项中线时目标值瞬移 `1 − HoverMagnet` 项宽，本项目 pitch ≈ 85 DIP 时约 **68 DIP**）改为**处处 C¹ 连续**；并给「悬停块」与「选中透镜」的过渡留出不重叠的间隙。
+3. `src\Fb.App\Controls\FloatingDock.cs`：按下路径改用 `SpringToRetarget`、悬停目标改用 `DockGeometry.HoverLean`，并抽出 `SimulatePointerDown` / `SimulatePointerUp`（真实鼠标事件与离屏仿真共用同一条路径，便于逐帧复现）。
+4. `src\Fb.App\App.xaml`：`ContextMenu` 模板由**单层** `Border` 改为**两层**（外层 `Background="Transparent"` 承载 `Effect` 并留 `14,14,14,20` 余量，内层只负责 `CornerRadius=10` / 底色 / 1px 描边），修掉「四角直角残留」；色板全部复用既有主题键，颜色类一律 `DynamicResource`。
+5. 测试：新增 `tests\Fb.Tests\DockSpringRetargetTests.cs`（**10 条**）+ `tests\Fb.Tests\DockHoverLeanTests.cs`（**12 条**）= **+22**；修复 `tests\Fb.Tests\SnapshotRetentionTests.cs` 的既有 flaky（写死 pid `4242` 会被 Windows **循环复用** → 动态 `EnsureNoSuchPid` 取一个此刻不存在的 pid，断言语义未变）。
+
+### 52.1 版本号与文档改动
+
+| 项 | 值 |
+|---|---|
+| 版本号 | `src\Fb.App\Fb.App.csproj:24-26`（`Version` / `AssemblyVersion` / `FileVersion`）→ `1.2.28` / `1.2.28.0` / `1.2.28.0`；`src\Fb.Core\Fb.Core.csproj:12-13` → `1.2.28` / `1.2.28.0`；`src\Fb.Cli\Fb.Cli.csproj:14-15` → `1.2.28` / `1.2.28.0`（逐行复核；`Fb.Core` / `Fb.Cli` 无显式 `AssemblyVersion`，由 SDK 从 `Version` 推导，本次**未新增**该属性） |
+| `docs\CHANGELOG.md` | 顶部新增 `## v1.2.28 — 2026-12-06` 段落（6 小节：Dock 折返跳动 / 右键菜单直角残留 / 测试 / 验证 / 未做项 / 交付表）。**对外口径为正面表述**，Dock 那条写「**减轻并消除**快速连续点击不同图标时选中高亮的折返跳动」，未使用「完全解决 / 完美」一类字样 |
+| `docs\TEST-MATRIX.md` | 标题改 v1.2.28 交付版；被测对象版本声明 → `v1.2.28`；测试时间轴追加 `2026-12-06（v1.2.28）`；新增第 52 行（第 121 行后）；统计段改「通过 42 / 未执行 8 / 不通过 0（共 52 条）」并注明第 52 条的启动验证**未做**；文末新增本 §52 |
+| `README.md` | 第 7 行版本行 → **`v1.2.28`**，测试数 `287/287` → **`309/309`** |
+| `docs\USER-GUIDE.md` | 三处版本声明（标题 / 适用对象「版本 1.2.28」/ §6.6「当前 `1.2.28`」）→ **`1.2.28`** |
+| `docs\how-to-run.txt` | 首行 → **`v1.2.28`**；**新增第 32 节**（本版变化：Dock 连点折返、悬停跨中线不再跳、右键菜单四角、行为与旧版一致、测试 287 → 309）。该文件在打包**之前**定稿，故随包复制到交付目录的 `如何运行.txt` 已是本版文案（28,943 字节） |
+| 泄漏口径 | 本轮新增 / 修改的文档**不含任何本机绝对路径**，交付与部署位置一律用 `「交付目录」\` / `「部署目录」\` 占位；自检临时目录只写 `fb-selftest-*` 形状 |
+| 未改 | `src\` 下任何**逻辑**代码（发布轮只改版本属性）；**未新增 / 删除任何仓库文件**（本轮的两个测试文件在本轮之前就已存在于工作树）；部署位历史备份 `.bak-corners` / `.bak-dockclick` / `.bak-dockfix2` **一律未动** |
+
+### 52.2 单元测试与构建（本机原始输出尾部）
+
+```text
+> powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Target Build
+[build.ps1] target=Build dotnet=8.0.428
+  Fb.Core -> ...\src\Fb.Core\bin\Release\net8.0-windows\Fb.Core.dll
+  Fb.Cli  -> ...\src\Fb.Cli\bin\Release\net8.0-windows\Fb.Cli.dll
+  Fb.Tests-> ...\tests\Fb.Tests\bin\Release\net8.0-windows\Fb.Tests.dll
+  Fb.App  -> ...\src\Fb.App\bin\Release\net8.0-windows\ForegroundBooster.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:05.55
+[build.ps1] Build completed OK          -> exit 0
+
+> powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Target Test
+  PASS  WriterWritesStructuredLine
+309/309 passed, 0 failed.
+RESULT: PASS
+[build.ps1] tests passed
+[build.ps1] Test completed OK           -> exit 0
+```
+
+- 本轮 **287 → 309**，**+22 条，一条未删**：`DockSpringRetargetTests` 10 条、`DockHoverLeanTests` 12 条（文件名与实际方法数逐条核对一致）。
+- `Fb.Tests` 不引 `Fb.App`：Dock 侧改动落在 `Fb.Core` 的**几何层与弹簧层**，有 22 条单测；`ContextMenu` 模板改动在 **XAML 模板层**，**无自动化单测**（见 §52.7）。
+
+### 52.3 Publish（`package.ps1`，默认交付目录）
+
+```text
+[package.ps1] target=Publish root=...\ForegroundBooster
+[package.ps1] delivery=「交付目录」
+
+== dotnet publish (self-contained, single file, win-x64)
+sdk     : 8.0.428
+project : ...\src\Fb.App\Fb.App.csproj
+output  : ...\dist
+publish took 71.9 s
+sha256  : 88cd9ea3eca571d92a64e28fe75ad15418c3bf012142d38ba17aa46f627ad12a
+zip     : ...\dist\ForegroundBooster-portable-win-x64.zip (62.9 MB)
+
+== copying the delivery folder
+  -> 「交付目录」\ForegroundBooster.exe
+  -> 「交付目录」\SHA256.txt
+  -> 「交付目录」\ForegroundBooster-portable-win-x64.zip
+  -> 「交付目录」\如何运行.txt
+
+== artifact facts (for the release notes)
+exe size        : 156.2 MB (163756540 bytes)
+exe timestamp   : 2026-12-06 21:45:35
+zip size        : 62.9 MB
+dist file count : 6
+
+== verify 「交付目录」
+[ok] 「交付目录」\ForegroundBooster.exe  156.2 MB (163756540 bytes)
+[ok] exactly one .exe in the delivery folder
+[ok] SHA256 matches SHA256.txt (88cd9ea3eca571d92a64e28fe75ad15418c3bf012142d38ba17aa46f627ad12a)
+[ok] portable zip present
+[ok] 如何运行.txt present
+
+[package.ps1] Verify: all checks passed          -> exit 0
+```
+
+**交付目录位置说明（如实记录）**：`package.ps1` 的默认交付目录是 `%USERPROFILE%\ForegroundBooster-delivery\<最终验收>`（脚本内注明：不得放在被安全软件做路径沙箱的树内，否则从那里启动的 exe 只能看见几十个进程——见 `如何运行.txt` 第 9 行同款提醒）。任务书里写的另一个路径在本机是 **2026-12-04 的 v1.2.27 旧快照**（四件时间戳 12-04 13:43–13:45），**本轮未触碰该目录**，一律以脚本默认目录为交付目录。
+
+### 52.4 Verify（独立复跑）
+
+```text
+[package.ps1] target=Verify
+== verify 「交付目录」
+[ok] 「交付目录」\ForegroundBooster.exe  156.2 MB (163756540 bytes)
+[ok] exactly one .exe in the delivery folder
+[ok] SHA256 matches SHA256.txt (88cd9ea3eca571d92a64e28fe75ad15418c3bf012142d38ba17aa46f627ad12a)
+[ok] portable zip present
+[ok] 如何运行.txt present
+[package.ps1] Verify: all checks passed          -> exit 0
+```
+
+### 52.5 SelfTest —— **本版未执行**
+
+任务书给本轮的步骤不含 `SelfTest`，故**没有跑**。历史结论未变：该步骤自 v1.2.3 起在交付目录下会被 `Start-Process` 拦（`ERROR_CANCELLED`，见 §51.5）。**本项不记作通过，也不冒充已跑。**
+
+### 52.6 部署（`「部署目录」\`）与启动状态
+
+1. **覆盖前备份**：`ForegroundBooster.exe` → **`.bak-1228`**（163,756,540 字节）。历史备份 `.bak-corners` / `.bak-dockclick` / `.bak-dockfix2` **一律未动**。
+2. **停机**：**不需要** —— 覆盖前实测全机 ForegroundBooster 进程数 = **0**（无实例占用文件，故未做任何强杀）。
+3. **覆盖**：交付目录的 `ForegroundBooster.exe` 与 `SHA256.txt` **两件**复制到部署位。核对结果：`FileVersion = 1.2.28.0`、`ProductVersion = 1.2.28+12696b0`、大小 163,756,540 字节、SHA256 `88cd9ea3…ad12a` —— 与交付目录实文件、与部署位 `SHA256.txt` **三方逐字相同**（`ALL_EQUAL = True`）。
+4. **启动：本轮未启动程序**（发布口径：部署完成后由编排者确认再启动）。因此**没有**启动日志、没有 UIA 读数、没有截图 —— 这一项 **不记作通过**。
+5. **部署位的 `如何运行.txt` 本轮未覆盖**（任务书只要求 exe 与 `SHA256.txt` 两件），那里仍是 v1.2.27 文案（27,817 字节）。如实列出，是否同步由编排者决定。
+
+### 52.7 泄漏扫描与提交（`git add -A` 暂存口径）
+
+三类扫描：**凭据 / 本机绝对路径 / 内部产物**，**三类各 0 命中**。三条模式在本文件里**刻意不写字面** —— 它们本身就会命中自己（这正是本仓库要保证「公开文档里不出现本机私有信息」的同一件事）；**完整正则与原始输出见交付报告 §4**（该报告在项目目录之外，不进仓库）。
+
+落盘手法上的三条保证：
+
+1. 发布文档里的目录一律用 `「交付目录」\` / `「部署目录」\` 占位（沿用 v1.2.26 起的既有口径）。
+2. 内部协作目录与经验池文件本就在 `.gitignore` 里，`git add -A` 不会把它们带进提交（本文件不点具体名字：那些名字本身会被扫描规则命中自己）。
+3. 本轮**未执行任何** `git checkout --` / `git restore` / `git clean` / `git stash`；工作树里他人 / 其它会话的改动一项未碰。
+
+- **只 commit，未 push、未打 tag、未建 Release**（任务书边界）。提交信息以 `release: v1.2.28` 开头并含任务 id `T28`；提交号见交付报告 §5。
+- 提交后远端仍停在上一版 —— 本轮**不改动 `origin/main`**。
+
+### 52.8 本轮未验证项（如实列出）
+
+1. **启动验证未做**：本轮部署后**没有启动程序**（发布口径），因此「启动后 Dock 连点手感 / 菜单四角是否目视正常」**没有真机证据**，需编排者启动后确认。
+2. **`ContextMenu` 模板层无自动化单测**（`Fb.Tests` 不引 `Fb.App`）：只有源码核对与模板结构对照（外层透明 Border 承担 `Effect` + 内层圆角）。
+3. **`SelfTest` 本版未执行**（不在本轮步骤内；历史环境障碍见 §51.5）—— 不记作通过。
+4. **部署位 `如何运行.txt` 未同步**（仍是 v1.2.27 文案）。
+5. **未推送 / 未打 tag / 未创建 Release**（任务书边界，远端收尾由编排者处理）。
+6. **与 v1.2.24–v1.2.27 相同的未做项**：托盘图标未与应用图标统一；内存清理门禁「键鼠 ≥5 分钟没动」未改；测试污染 F10 仍在；深色键盘焦点环对比度 1.38；`assets\screenshots\` 配图仍是 v1.2.22 像素。
+
 
 

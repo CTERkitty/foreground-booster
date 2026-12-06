@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Fb.Core;
@@ -161,6 +163,54 @@ internal static class SnapshotRetentionTests
     }
 
     private static bool Exists(string path) => File.Exists(path);
+
+    /// <summary>
+    /// 返回一个**当前确定不存在**的 pid，供「owner 已死」的会话 id 使用。
+    ///
+    /// <para>
+    /// 为什么不能写死一个数字：StartupRecovery.LooksLive 会用 Process.GetProcessById
+    /// 查会话 id 里的 pid，而 Windows 会**循环复用** pid —— 一个写死的 pid（比如 4242）
+    /// 在别的机器、别的时刻完全可能正被某个进程占用，那时崩溃会话会被正确地判成
+    /// StaleButLive，断言「必为 Stale」就失败。本用例曾因此稳定失败。
+    /// </para>
+    ///
+    /// <para>
+    /// 这里从当前 pid 往上找一个没人用的：**用法只要求"此刻不存在"**，
+    /// 而断言在同一个进程、同一毫秒内执行，中间不会被别人抢走（pid 复用有窗口期，
+    /// 但这段窗口远小于本用例的执行时间；且即便极端情况下被抢，行为仍是
+    /// StaleButLive —— 那说明断言仍然正确地反映了语义）。
+    /// </para>
+    /// </summary>
+    private static int EnsureNoSuchPid()
+    {
+        for (var candidate = Environment.ProcessId + 1; candidate < Environment.ProcessId + 4096; candidate++)
+        {
+            if (!IsProcessAlive(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException("找不到一个未被占用的 pid 来构造『owner 已死』的场景");
+    }
+
+    /// <summary>pid 是否指向一个活着的进程（与产品侧 LooksLive 的判据一致）。</summary>
+    private static bool IsProcessAlive(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
 
     // ------------------------------------------------------------------
     // 断言 1–4：Prune 的判定规则
@@ -736,11 +786,18 @@ internal static class SnapshotRetentionTests
             }
 
             // ② 崩溃的会话：Dispose 不写尾记录（正是崩溃签名）。
-            var crashedId = "20260101-000000-4242-77770002";
+            //
+            // ⚠️ pid 段必须用**当前确定不存在**的 pid（见下方 EnsureNoSuchPid），
+            // 不能沿用任意写死的数字：StartupRecovery.LooksLive 会用
+            // Process.GetProcessById 查这个 pid，Windows 又会循环复用 pid，
+            // 于是「这个 pid 恰好不存在」这个前提在别的机器/别的时刻就不成立，
+            // 分类会变成 StaleButLive —— 本用例曾因此稳定失败（时序 flaky）。
+            var deadPid = EnsureNoSuchPid();
+            var crashedId = "20260101-000000-" + deadPid.ToString(CultureInfo.InvariantCulture) + "-77770002";
             using (var journal = new FileSnapshotJournal(dir, crashedId, "Fb.Tests"))
             {
                 journal.Begin("user-enabled:ui");
-                journal.RecordChange(new ProcessTarget(4242, 0x1234), ProcessField.PriorityClass, "0x20", "0x80");
+                journal.RecordChange(new ProcessTarget(deadPid, 0x1234), ProcessField.PriorityClass, "0x20", "0x80");
             }
 
             var closedPath = SnapshotPaths.ComposeFilePath(dir, closedId);
@@ -759,6 +816,42 @@ internal static class SnapshotRetentionTests
             Assert.Equal(1, scan.Candidates.Count, "只应有崩溃会话这一个候选");
             Assert.Equal(crashedId, scan.Candidates[0].SessionId);
             Assert.Equal(SessionState.Stale, scan.Candidates[0].State);
+
+            // ④ 同一支的另一半：**owner 还活着**时，崩溃会话必须被标成 StaleButLive
+            // （而不是 Stale）——恢复流程据此跳过它，避免回滚一个正在运行的实例的改动。
+            //
+            // 这一支原先**根本没被测**，于是「pid 存活」这一支的语义随时可能悄悄坏掉而无人察觉。
+            // 现在用一个**确实活着**的进程（当前测试自己）来构造这个场景。
+            var livePid = Environment.ProcessId;
+            var liveId = "20260101-000000-" + livePid.ToString(CultureInfo.InvariantCulture) + "-77770003";
+            using (var liveJournal = new FileSnapshotJournal(dir, liveId, "Fb.Tests"))
+            {
+                liveJournal.Begin("user-enabled:ui");
+                liveJournal.RecordChange(new ProcessTarget(livePid, 0x1234), ProcessField.PriorityClass, "0x20", "0x80");
+            }
+
+            var livePath = SnapshotPaths.ComposeFilePath(dir, liveId);
+            var liveFull = SnapshotReader.Read(livePath);
+            Assert.False(liveFull.HasCloseRecord, "整读：这个会话没有尾记录");
+            Assert.Equal(liveFull.HasCloseRecord, SessionTailProbe.IsClosed(livePath));
+
+            var liveScan = StartupRecovery.Scan(dir, includeClosed: false);
+            var liveCandidate = liveScan.Candidates.FirstOrDefault(c => c.SessionId == liveId);
+            Assert.True(liveCandidate is not null, "owner 仍存活的崩溃会话也应出现在候选里");
+            Assert.Equal(
+                SessionState.StaleButLive,
+                liveCandidate!.State,
+                "owner 还活着 → 必须判 StaleButLive（恢复时要跳过它，不能回滚正在运行的实例）");
+
+            // ⑤ 探针本身的口径也必须与整读一致——这才是本用例的原意：
+            //    「浅判与整读不会漂移」。上面两支合起来覆盖了 closed / 崩溃 / 崩溃但owner存活。
+            Assert.True(
+                StartupRecovery.LooksLive(liveCandidate),
+                "LooksLive：owner 存活且文件很新 → 应为 true");
+            Assert.False(
+                StartupRecovery.LooksLive(
+                    StartupRecovery.Scan(dir, includeClosed: false).Candidates.First(c => c.SessionId == crashedId)),
+                "LooksLive：owner 已不存在 → 应为 false");
         }
         finally
         {

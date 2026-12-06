@@ -141,6 +141,13 @@ public static class DockGeometry
     /// <summary>悬停磁性强度（项单位偏移系数）。上游 <c>_hoverMagnet = 0.2</c>（L44）。</summary>
     public const double HoverMagnet = 0.2;
 
+    /// <summary>
+    /// 悬停视差 / 悬停块收拢的有效半径（项单位）。上游在 0.5 处**硬截断**
+    /// （<c>Math.Abs(offset) &gt; 0.5 ? 0 : ...</c>），本实现改为在该半径内平滑衰减，
+    /// 理由见 <see cref="SmoothStep01"/>。
+    /// </summary>
+    public const double HoverReach = 0.5;
+
     /// <summary>视差系数（与 <c>_hoverMagnet</c> 相乘）。上游 <c>_hoverParallax = 0.5</c>（L45）。</summary>
     public const double HoverParallax = 0.5;
 
@@ -330,6 +337,124 @@ public static class DockGeometry
     /// <para>极大/极小入参不会抛异常：<c>e^(2v)</c> 溢出为 +∞ 时结果趋近 ±1。</para>
     /// </summary>
     public static double Saturate(double value) => 1.0 - 2.0 / (Math.Exp(2.0 * value) + 1.0);
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 悬停磁吸的**连续化**（本实现对上游的一处刻意偏离，理由见各处注释）
+    //
+    // 上游 _leanAt 的写法是：
+    //     nearest = raw.round()                      // ← 阶跃
+    //     lean    = nearest + (raw - nearest) * _hoverMagnet
+    // 它让悬停块"吸附到最近项、只朝指针方向偏 20%"。问题在于 raw 跨过 n+0.5 时
+    // nearest 从 n 跳到 n+1，**lean 瞬间跳变 (1 - _hoverMagnet) 项宽**（本项目
+    // pitch≈85 DIP 时约 68 DIP，整整 4/5 个图标的宽度）。鼠标每次跨过两项中线，
+    // 弹簧就被要求追一个瞬移过的新目标，视觉上是"猛地跳一下"，而不是滑过去。
+    //
+    // Flutter 里这个跳变被 Skia 的立即模式 + 更高的组合自由度掩盖得比较好；WPF 的
+    // 保留模式 + 分层窗口下它非常刺眼。这里改用**同一个设计意图的 C¹ 连续版本**：
+    //     lean = floor(raw) + h(raw - floor(raw))
+    //     h(d) = d - A·sin(2πd)/(2π),  A = 1 - _hoverMagnet
+    // 性质：h(0)=0、h(1)=1、h'(d)=1-A·cos(2πd) ∈ [1-A, 1+A] 恒非负（A≤1 时单调），
+    // 且 h'(0)=h'(1)=0 —— 即"正对项中心时几乎不动（磁吸）"，"跨中线时移动最快"，
+    // 与上游的观感一致，但**处处连续、一阶导数也连续**，没有任何瞬移点。
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// 指针在条内的连续位置 <paramref name="raw"/>（项单位，0 = 第 0 项中心）→ 悬停块的
+    /// **磁吸后**位置（项单位）。连续版本，替代上游 <c>_leanAt</c> 的 <c>round()</c> 阶跃。
+    /// <para>
+    /// <paramref name="magnet"/> 语义与上游 <see cref="HoverMagnet"/> 一致：
+    /// <c>1</c> = 完全跟手（线性）、<c>0</c> = 最强吸附（项中心处导数为 0）。
+    /// </para>
+    /// <para>
+    /// 越界不钳位（与上游一致）：指针在条两端之外时会得到负值或大于末项的值，
+    /// 悬停块因此可以略微溢出条边界。
+    /// </para>
+    /// </summary>
+    /// <param name="raw">指针的连续项单位位置。</param>
+    /// <param name="magnet">磁吸强度 0..1，默认取 <see cref="HoverMagnet"/>（钳进 [0,1]）。</param>
+    public static double HoverLean(double raw, double magnet = HoverMagnet)
+    {
+        if (!double.IsFinite(raw))
+        {
+            return 0.0;
+        }
+
+        double m = double.IsFinite(magnet) ? Math.Clamp(magnet, 0.0, 1.0) : HoverMagnet;
+        double a = 1.0 - m;
+
+        double origin = Math.Floor(raw);
+        double d = raw - origin;                       // [0, 1)
+        double h = d - a * Math.Sin(2.0 * Math.PI * d) / (2.0 * Math.PI);
+        return origin + h;
+    }
+
+    /// <summary>
+    /// 0..1 的 smoothstep：<c>t²(3-2t)</c>，两端一阶导数为 0（C¹），因此用它做"渐隐窗"
+    /// 不会在窗口边界留下折点。
+    /// </summary>
+    /// <param name="t">归一化输入；≤0 返回 0，≥1 返回 1，非有限值返回 0。</param>
+    public static double SmoothStep01(double t)
+    {
+        if (!double.IsFinite(t) || t <= 0.0)
+        {
+            return 0.0;
+        }
+
+        if (t >= 1.0)
+        {
+            return 1.0;
+        }
+
+        return t * t * (3.0 - 2.0 * t);
+    }
+
+    /// <summary>
+    /// 悬停视差的权重窗：<paramref name="offset"/> 为 0 时取 1（满强度），
+    /// 绝对值达到 <see cref="HoverReach"/> 时平滑降到 0。
+    /// <para>
+    /// 上游是 <c>Math.Abs(offset) &gt; 0.5 ? 0 : offset * …</c> —— 在 0.5 处权重从 1 直接
+    /// 掉到 0，每项视差会**瞬间归零**再瞬间回来。这里换成 C¹ 窗，只为去掉那个折点。
+    /// </para>
+    /// </summary>
+    public static double HoverWeight(double offset) =>
+        1.0 - SmoothStep01(Math.Abs(offset) / HoverReach);
+
+    /// <summary>悬停块从"完全隐去"到"完全显示"所跨的间距（项单位）。</summary>
+    public const double HoverLensFadeSpan = 0.60;
+
+    /// <summary>
+    /// 悬停块与选中透镜同时出现时的**分离度**系数：<paramref name="separation"/> 是两者
+    /// 中心的间距（项单位，带符号），返回 0（完全不画悬停块）到 1（满强度）。
+    ///
+    /// <para><b>为什么需要它</b>：两个高亮的**宽度都是 <c>lensWidth</c>**，所以当中心间距
+    /// <c>|Δ| ≤ lensWidth / pitch</c> 时，两个圆角矩形的边缘已经相碰甚至叠在一起 —— 并集
+    /// 轮廓不再是一个胶囊，而是一个带凹口的怪形状，且重叠处的 alpha 还会叠加（深色主题下
+    /// 15% + 8% = 22%）。用户报告"多个高亮胶囊同时可见"正是此景：相邻两项同时被高亮时
+    /// <c>|Δ| = 1</c> 项 <c>&lt; lensWidth/pitch ≈ 1.09</c>（本项目 5 项、条宽 434 时）。</para>
+    ///
+    /// <para><b>规则</b>：<c>|Δ| ≤ lensWidth / pitch</c>（几何上两个胶囊还会相碰）时悬停块
+    /// 完全隐去；往后 <see cref="HoverLensFadeSpan"/> 项内用 C¹ 的 <see cref="SmoothStep01"/>
+    /// 淡入到满强度。窗口两端一阶导数为 0，所以鼠标扫过时悬停块是"溶出 / 溶入"透镜，
+    /// 不会引入新的跳变。</para>
+    /// </summary>
+    /// <param name="separation">两高亮中心的间距（项单位，<c>hoverPos - lensPos</c>，可用负值）。</param>
+    /// <param name="pitch">项间距（把 <paramref name="lensWidth"/> 换算成项单位的基准）。</param>
+    /// <param name="lensWidth">静止透镜宽度（= <see cref="DockLayoutResult.Lens"/>）。</param>
+    /// <returns>0..1 的强度系数。</returns>
+    public static double HoverLensClearance(double separation, double pitch, double lensWidth)
+    {
+        // 退化入参（pitch 非正 / 非有限）不下判断：宁可照旧显示悬停块，也不要因为一次
+        // 布局异常把唯一的"指针在哪"反馈整个抹掉。
+        if (!double.IsFinite(separation) || !double.IsFinite(pitch) || !double.IsFinite(lensWidth) || pitch <= 0.0)
+        {
+            return 1.0;
+        }
+
+        double start = Math.Max(0.0, lensWidth / pitch);   // 两个胶囊边缘相碰的间距（项）
+        double span = HoverLensFadeSpan > 0.0 ? HoverLensFadeSpan : 1.0;
+        return SmoothStep01((Math.Abs(separation) - start) / span);
+    }
+
 
     /// <summary>
     /// 果冻形变合成公式（规格 §5.1 的 <c>_wobble()</c>）：由透镜移动速度与加速度算出形变目标。

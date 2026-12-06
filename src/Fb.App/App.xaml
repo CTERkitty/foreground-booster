@@ -500,6 +500,10 @@
                 <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
                 <Setter Property="FontSize" Value="13.5" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
+                <!-- T25：右键菜单换成主题化的中文菜单（定义在本字典后段）。
+                     用 DynamicResource 而不是 StaticResource —— 前者不受"定义必须在前"的解析顺序
+                     限制，且配合 x:Shared="False" 让每个 TextBox 得到独立实例。 -->
+                <Setter Property="ContextMenu" Value="{DynamicResource TextBoxContextMenu}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="TextBox">
@@ -935,6 +939,158 @@
             <Style TargetType="Separator">
                 <Setter Property="Background" Value="{DynamicResource BorderBrush2}" />
             </Style>
+
+            <!-- ==================== 右键上下文菜单 ====================
+                 T25：TextBox 的右键菜单此前是 WPF 默认模板 —— 白底、直角、英文
+                 Cut/Copy/Paste/Select All，与深色主题完全不搭（用户 2026-12-05 报告）。
+
+                 色板**全部复用既有键**，不新增任何颜色：
+                   PopupBrush        菜单底（深 #2E3034 / 浅 #FFFFFF）
+                   BorderBrush2      1px 描边
+                   TextBrush         菜单项文字
+                   ListHoverBrush    悬停高亮
+                   TextDisabledBrush 禁用项文字
+                   ShadowPopupEffect 弹窗投影（深 0.5 / 浅 0.18）
+                 圆角取 10，与它服务的 TextBox 模板（CornerRadius=10）一致；
+                 菜单项内层高亮取 6 = 10 - 2*(ContextMenu 的 4px 内边距的一半)，
+                 这样高亮块四周留白均匀，不会顶到描边上。
+                 **颜色类一律 DynamicResource**（本项目历史硬约束：双主题切换时
+                 StaticResource 会把当前的 Brush 实例钉死，换主题后菜单不跟色）。
+            -->
+            <Style TargetType="ContextMenu">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="Background" Value="{DynamicResource PopupBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush2}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="4" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+                <Setter Property="FontSize" Value="13" />
+                <!-- 默认的 Aero2 阴影是系统色，与我们自绘的 Popup 阴影不一致；改用主题键。 -->
+                <Setter Property="HasDropShadow" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ContextMenu">
+                            <!-- 阴影必须由**外层**容器承载，内层 Border 只负责圆角/底色/描边。
+                                 原因（用户 2026-12-06 报告的"四角直角残留"）：Effect 会把整棵子树
+                                 先栅格化到一张**矩形**离屏位图再做投影，且输出被裁剪到元素矩形内。
+                                 单层 Border 时这块矩形就是菜单本身：圆角以外、矩形以内的像素被阴影
+                                 填成暗色，矩形以外反而没有阴影，四角看起来像"圆角贴在方块上"。
+                                 外层留 14,14,14,20 的余量（BlurRadius 24 → 半径 12，ShadowDepth 6
+                                 向下），阴影才能在圆角四周自然散开而不被裁成直角。 -->
+                            <Border Background="Transparent"
+                                    Effect="{DynamicResource ShadowPopupEffect}"
+                                    SnapsToDevicePixels="True">
+                                <Border Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="10"
+                                        Padding="{TemplateBinding Padding}"
+                                        Margin="14,14,14,20"
+                                        SnapsToDevicePixels="True">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </Border>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Resources>
+                    <!-- 只覆盖"菜单里的"分隔线：全局 Separator 样式还服务于其它布局，
+                         这里给 1px 实线 + 左右留白，避免被菜单项高度拉伸成一块。
+
+                         ⚠ 键必须是 {x:Static MenuItem.SeparatorStyleKey}，不能用隐式的
+                         TargetType="Separator"：菜单里的分隔线是由这个**专用键**取样式的，
+                         隐式样式的优先级低于它。用隐式写法时实测两套主题下分隔线都停在
+                         WPF 默认的 #D7D7D7（深色底上是一条刺眼的白线），且不跟随主题。 -->
+                    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+                        <Setter Property="Background" Value="{DynamicResource BorderBrush2}" />
+                        <Setter Property="Margin" Value="8,4" />
+                        <Setter Property="Height" Value="1" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Separator">
+                                    <Border Height="1" Background="{TemplateBinding Background}" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Style.Resources>
+            </Style>
+
+            <Style TargetType="MenuItem">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Padding" Value="12,7" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuItem">
+                            <Border x:Name="Bd"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="6"
+                                    Padding="{TemplateBinding Padding}"
+                                    SnapsToDevicePixels="True">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter Grid.Column="0"
+                                                      ContentSource="Header"
+                                                      RecognizesAccessKey="True"
+                                                      VerticalAlignment="Center" />
+                                    <!-- 快捷键列：InputGestureText 为空时整列折叠，不留空白。 -->
+                                    <TextBlock x:Name="Gesture"
+                                               Grid.Column="1"
+                                               Margin="28,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextDisabledBrush}"
+                                               Text="{TemplateBinding InputGestureText}" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="InputGestureText" Value="">
+                                    <Setter TargetName="Gesture" Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                                <Trigger Property="IsHighlighted" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ListHoverBrush}" />
+                                </Trigger>
+                                <!-- 禁用项（例如只读输入框上没有选区时的"剪切"）用弱化色，
+                                     不用默认模板那种"文字变灰但背景仍高亮"的做法。 -->
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- TextBox 的右键菜单：中文化 + 主题化。
+                 CommandTarget 必须显式绑到 PlacementTarget —— 右键不一定把焦点给 TextBox，
+                 不绑的话命令会路由到当时持有键盘焦点的别的控件上（比如另一个输入框）。
+                 x:Shared="False"：ContextMenu 是 FrameworkElement，不能同时挂到多个父级；
+                 共享同一实例时 PlacementTarget 会在切换输入框时错位。关掉共享后每个
+                 TextBox 拿到自己的一份（只有 4 个菜单项，开销可忽略）。 -->
+            <ContextMenu x:Key="TextBoxContextMenu" x:Shared="False">
+                <MenuItem Command="ApplicationCommands.Cut"
+                          Header="剪切"
+                          InputGestureText="Ctrl+X"
+                          CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Command="ApplicationCommands.Copy"
+                          Header="复制"
+                          InputGestureText="Ctrl+C"
+                          CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Command="ApplicationCommands.Paste"
+                          Header="粘贴"
+                          InputGestureText="Ctrl+V"
+                          CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <Separator />
+                <MenuItem Command="ApplicationCommands.SelectAll"
+                          Header="全选"
+                          InputGestureText="Ctrl+A"
+                          CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            </ContextMenu>
 
             <!-- 提示气泡：WPF 默认气泡是系统白底，而我们全局把 Foreground 设成了浅色 TextBrush，
                  结果就是白底浅字看不清（用户 2026-11-24 报告窗口按钮的悬停提示看不清）。

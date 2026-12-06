@@ -187,7 +187,7 @@ public sealed class FloatingDock : Canvas
             }
 
             _selectedIndex = value;
-            _lensPos.SpringTo(value, DockSprings.TravelSpring);
+            _lensPos.SpringToRetarget(value, DockSprings.TravelSpring);
             SelectedIndexChanged?.Invoke(this, value);
             EnsureRunning();
         }
@@ -393,7 +393,14 @@ public sealed class FloatingDock : Canvas
         return (int)Math.Clamp(Math.Round(raw, MidpointRounding.AwayFromZero), 0, _items.Count - 1);
     }
 
-    /// <summary>规格 §3.9 的 <c>_leanAt</c>：吸附到最近项后再向指针方向偏 20%。</summary>
+    /// <summary>规格 §3.9 的 <c>_leanAt</c>：吸到最近项后再向指针方向偏一点。</summary>
+    /// <remarks>
+    /// T25：上游这里用 <c>Math.Round</c> 做磁吸，鼠标跨过两项中线时目标值会**瞬移
+    /// (1 - HoverMagnet) 项宽**（本项目 pitch≈85 DIP 时约 68 DIP）。弹簧被要求追一个
+    /// 跳变过的新目标，视觉上就是"高亮猛地跳一下"。
+    /// 现改为 <see cref="DockGeometry.HoverLean"/> —— 同样的磁吸意图（正对项中心时
+    /// 几乎不动、跨中线时移动最快），但处处 C¹ 连续，没有瞬移点。
+    /// </remarks>
     private double LeanAt(double x)
     {
         if (_items.Count == 0 || _layout.Pitch <= 0)
@@ -402,8 +409,7 @@ public sealed class FloatingDock : Canvas
         }
 
         double raw = (x - _layout.Inset) / _layout.Pitch - 0.5;
-        double nearest = Math.Round(raw, MidpointRounding.AwayFromZero);
-        return nearest + (raw - nearest) * DockGeometry.HoverMagnet;
+        return DockGeometry.HoverLean(raw);
     }
 
     /// <summary>指针是否算"在条上"（含 8 像素余量）。</summary>
@@ -445,7 +451,30 @@ public sealed class FloatingDock : Canvas
             return;
         }
 
-        var p = e.GetPosition(this);
+        HandlePointerDown(e.GetPosition(this));
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// 按下处理（真实鼠标事件与离屏仿真共用同一条路径）。
+    /// </summary>
+    /// <remarks>
+    /// T25：原先是 <see cref="OnMouseLeftButtonDown"/> 的方法体。抽出理由与
+    /// <see cref="HandlePointerMove"/> 相同 —— 让离屏宿主能用 <see cref="SimulatePointerDown"/> /
+    /// <see cref="SimulatePointerUp"/> 复现"频繁快速点击"下的透镜逐帧轨迹。
+    /// 产品路径逐行等价：唯一差别是入参由 <c>e.GetPosition(this)</c> 变成形参，
+    /// <c>e.Handled = true</c> 留在事件层。
+    /// </remarks>
+    /// <param name="p">控件局部坐标下的按下点。</param>
+    /// <param name="capturePointer">
+    /// 是否把指针捕获到本控件。产品路径恒为 <c>true</c>（事件层不传该参）；离屏仿真传 <c>false</c>。
+    /// 原因：离屏窗口在屏幕外，一旦捕获成功，WPF 会把**真实鼠标的屏幕坐标**合成成该窗口内的
+    /// MouseMove（<c>e.GetPosition</c> 给出数千像素的 x），被 <see cref="HandlePointerMove"/> 判成拖动、
+    /// 走 <c>_lensPos.JumpTo(_followPos.Value)</c> 分支，污染被测轨迹。捕获只决定"输入从哪来"，
+    /// 不影响本方法里任何弹簧状态。
+    /// </param>
+    private void HandlePointerDown(Point p, bool capturePointer = true)
+    {
         _pointerDown = true;
         _dragging = false;
         _dropping = false;
@@ -460,23 +489,42 @@ public sealed class FloatingDock : Canvas
         _glow.SpringTo(1, DockSprings.GlowInSpring);
         _swell.SpringTo(1, DockSprings.PressSpring);
         _lift.SpringTo(1, DockSprings.LiftSpring);
-        _lensPos.SpringTo(_pressedIndex, DockSprings.TravelSpring);
 
-        CaptureMouse();
-        Focus();
-        e.Handled = true;
+        // T25 第三轮：透镜改用 SpringToRetarget —— 若这次按下的方向与透镜当前速度相反
+        // （频繁连点不同项的典型情形），先清掉反向动量再走，否则弹簧要先"刹车"再倒车，
+        // 透镜会朝旧方向多走一段再折返（离屏实测反向位移 40.6 px、单帧 19.5 px）。
+        _lensPos.SpringToRetarget(_pressedIndex, DockSprings.TravelSpring);
+
+        if (capturePointer)
+        {
+            CaptureMouse();
+            Focus();
+        }
+
         EnsureRunning();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        HandlePointerMove(e.GetPosition(this));
+    }
+
+    /// <summary>
+    /// 指针移动的全部处理逻辑（真实鼠标事件与离屏仿真共用同一条路径）。
+    /// </summary>
+    /// <remarks>
+    /// T25：原先是 <see cref="OnMouseMove"/> 的方法体。抽出来只为一件事 —— 让离屏仿真宿主
+    /// 能用 <see cref="SimulatePointerMove"/> 注入合成轨迹。量化"动画是否自然"必须在**真实框架、
+    /// 真实渲染**下逐帧采样（弹簧轨迹、裁剪几何重建、文字光栅化都要计入），纯数学复刻测不到这些。
+    /// 产品路径的行为与抽取前**逐行等价**：唯一的差别是入参由 <c>e.GetPosition(this)</c> 变成形参。
+    /// </remarks>
+    private void HandlePointerMove(Point p)
+    {
         if (!_built || _items.Count == 0)
         {
             return;
         }
-
-        var p = e.GetPosition(this);
 
         if (_pointerDown)
         {
@@ -567,6 +615,19 @@ public sealed class FloatingDock : Canvas
             return;
         }
 
+        HandlePointerUp(e.GetPosition(this));
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// 松开处理（真实鼠标事件与离屏仿真共用同一条路径）。
+    /// </summary>
+    /// <remarks>
+    /// T25：原先是 <see cref="OnMouseLeftButtonUp"/> 的方法体，抽出理由同
+    /// <see cref="HandlePointerDown"/>。产品路径逐行等价（入参由 <c>e.GetPosition(this)</c> 变成形参）。
+    /// </remarks>
+    private void HandlePointerUp(Point p)
+    {
         ReleaseMouseCapture();
 
         int pressed = _pressedIndex;
@@ -577,7 +638,7 @@ public sealed class FloatingDock : Canvas
         // commit 语义（规格 §3.6）：只有真正的 Up 才提交选中项。
         bool commit = pressed >= 0 && pressed != _selectedIndex;
         double travelTarget = pressed >= 0 ? pressed : _selectedIndex;
-        _lensPos.SpringTo(travelTarget, DockSprings.TravelSpring);
+        _lensPos.SpringToRetarget(travelTarget, DockSprings.TravelSpring);
         _dropping = true;
 
         if (commit)
@@ -591,7 +652,6 @@ public sealed class FloatingDock : Canvas
         _glowSpread.SpringTo(1, DockSprings.GlowOutSpring);
         _stretch.SpringTo(0, DockSprings.PressSpring);
 
-        var p = e.GetPosition(this);
         if (IsOverBar(p))
         {
             _cursor = p;
@@ -606,13 +666,54 @@ public sealed class FloatingDock : Canvas
             _swell.SpringTo(0, DockSprings.SettleSpring);
         }
 
-        e.Handled = true;
         EnsureRunning();
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
+        SimulatePointerLeave();
+    }
+
+    /// <summary>离屏仿真入口（T25 量化专用）：等价于一次真实的指针移动。</summary>
+    /// <param name="p">控件局部坐标下的指针位置。</param>
+    internal void SimulatePointerMove(Point p) => HandlePointerMove(p);
+
+    /// <summary>离屏仿真入口（T25 量化专用）：等价于一次真实按下，但**不向真实输入系统捕获指针**。</summary>
+    /// <param name="p">控件局部坐标下的指针位置。</param>
+    internal void SimulatePointerDown(Point p)
+    {
+        if (!_built || _items.Count == 0)
+        {
+            return;
+        }
+
+        HandlePointerDown(p, capturePointer: false);
+    }
+
+    /// <summary>离屏仿真入口（T25 量化专用）：等价于一次真实松开；未按下时与真实事件一样是空操作。</summary>
+    /// <param name="p">控件局部坐标下的指针位置。</param>
+    internal void SimulatePointerUp(Point p)
+    {
+        if (!_pointerDown)
+        {
+            return;
+        }
+
+        HandlePointerUp(p);
+    }
+
+    /// <summary>离屏仿真入口（T25 量化专用）：同一帧内的按下 + 松开。</summary>
+    /// <param name="p">控件局部坐标下的指针位置。</param>
+    internal void SimulatePointerClick(Point p)
+    {
+        SimulatePointerDown(p);
+        SimulatePointerUp(p);
+    }
+
+    /// <summary>指针离开本条的处理；<see cref="OnMouseLeave"/> 与离屏仿真共用。</summary>
+    internal void SimulatePointerLeave()
+    {
         if (_pointerDown || _built == false)
         {
             return;
@@ -736,12 +837,15 @@ public sealed class FloatingDock : Canvas
         }
 
         // 每项视差：只对离透镜半项以内的项生效（规格 §3.9）。
+        // T25：上游用 `Math.Abs(offset) > 0.5 ? 0 : …` 在 0.5 处硬截断，权重从 1 直接掉到 0，
+        // 每项视差会瞬间归零再瞬间复原。改成 HoverWeight 的 C¹ 窗，幅值不变、去掉折点。
         for (int i = 0; i < _parallax.Count; i++)
         {
             double offset = _hoverPos.Value - i;
-            double target = Math.Abs(offset) > 0.5
-                ? 0.0
-                : offset * DockGeometry.HoverMagnet * DockGeometry.HoverParallax;
+            double target = offset
+                            * DockGeometry.HoverMagnet
+                            * DockGeometry.HoverParallax
+                            * DockGeometry.HoverWeight(offset);
             if (Math.Abs(target - _parallax[i].Target) > 1e-9)
             {
                 _parallax[i].SpringTo(target, DockSprings.HoverSpring);
@@ -800,7 +904,22 @@ public sealed class FloatingDock : Canvas
             _lift.Value).Shift(_layout.Inset, 0);
         _lensElement.SetShape(lens, BarTop, LensIntensity);
 
-        // 2) 悬停高亮块（规格 §3.9）：宽 = 静止透镜宽，透明度 = 8% × 淡入值
+        // 2) 悬停高亮块（规格 §3.9）：宽 = 静止透镜宽，透明度 = 主题色的 8% × 淡入值
+        //
+        // T25 修了两处：
+        // ① **强度这里不再乘 HoverAlpha**。DockHoverFillBrush 本身就是 #14FFFFFF（A=20 = 8%），
+        //    再乘一次 0.08 会得到 A=1.6（0.6%），等于悬停反馈彻底看不见 —— 与本类
+        //    LensIntensity 上方那段注释（"传 _hoverShow.Value"）以及 DockLensElement 上的
+        //    说明都矛盾，是 T9 把白色画刷换成主题画刷时漏删的旧系数。
+        // ② **淡出窗从"重叠时淡出"改成"几何上分开了才显示"**。
+        //    上一版把 HoverReach(0.5 项) 当分母 —— 太窄。两个胶囊的宽度都是 _layout.Lens(93.2)，
+        //    中心相距 lens/pitch ≈ 1.09 项时边缘才刚好分开，而 |Δ|=0.5 项时窗口已饱和到 1.0、
+        //    |Δ|=0.41 项时仍有 0.92 —— 也就是"几乎叠在一起的两个胶囊都按满强度画"，
+        //    并集轮廓成了一个带凹口的宽胶囊。实测（离屏宿主九姿态渲染 + 逐帧采样）：每个
+        //    场景都存在两高亮同时满强度的帧（dual 场景 298/383 帧）；相邻两项同时高亮
+        //    （|Δ|=1 项 → 满强度）正是用户视频里"CPU拓扑与电源同时亮"。
+        //    现交给 DockGeometry.HoverLensClearance：相交点（|Δ| = lens/pitch ≈ 1.094 项）以内
+        //    完全隐去，之后跨 0.60 项淡入 —— 即 |Δ| ≤ 1.094 项不画、|Δ| ≥ 1.694 项满强度。
         if (_hoverShow.Value > 0.005)
         {
             var hover = new DockRect(
@@ -808,7 +927,13 @@ public sealed class FloatingDock : Canvas
                 0,
                 _layout.Lens,
                 BarHeight).Shift(_layout.Inset, 0);
-            _hoverElement.SetShape(hover, BarTop, DockGeometry.HoverAlpha * Math.Clamp(_hoverShow.Value, 0.0, 1.0));
+
+            double clearance = DockGeometry.HoverLensClearance(
+                _hoverPos.Value - _lensPos.Value,
+                _layout.Pitch,
+                _layout.Lens);
+            double intensity = Math.Clamp(_hoverShow.Value, 0.0, 1.0) * clearance;
+            _hoverElement.SetShape(hover, BarTop, intensity);
         }
         else
         {
