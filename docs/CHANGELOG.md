@@ -48,17 +48,17 @@
 | 版本号 | 三处 csproj 统一 `1.2.28`（`Fb.App` 另有 `AssemblyVersion 1.2.28.0`） |
 | `package.ps1` Publish / Verify | 均 **exit 0**；Verify 五项全 `[ok]`（逐条输出见 `docs\TEST-MATRIX.md` §52） |
 | 部署位 | `FileVersion 1.2.28.0`、`ProductVersion 1.2.28+12696b0`；SHA256 与交付目录实文件、与部署位 `SHA256.txt` **三方逐字相同** |
-| 启动验证 | **本版发布轮未启动程序**（按发布口径：部署完成后由编排者确认再启动）。因此本版**没有**启动日志 / UIA / 截图的真机目视结论，**不记作已通过** |
+| 启动验证 | **已在部署位启动**（收尾轮执行）：pid **33664**、`Responding = True`、窗口标题「前台增效器」；日志实录 `event=app-start version=1.2.28 elevated=True launch=manual` → `event=tray-ready` → `event=hotkey-registered gesture=Ctrl+Alt+Shift+R` → `event=engine-start session=20261206-220951-33664-6e85d4a4 tier=Standard trigger=auto-resume:lastrun scope=all`，本会话日志 `[ERROR]` **0 条**。**Dock 连点手感与菜单四角的真机目视结论仍待用户确认**，本文件不把它写成已确认 |
 
 ### 五、本轮仍未做（如实列出，**不要当成已完成**）
 
 1. **右键菜单模板层无自动化单测**：`Fb.Tests` 不引 `Fb.App`，`ContextMenu` 模板（含本轮的两层 Border）没有单测，只有源码核对与模板结构对照。
-2. **本版未启动程序**：因此真机目视（Dock 连点手感、菜单四角）留待编排者启动后确认；本文件不把它写成已确认。
+2. **真机目视待用户确认**：程序已在部署位启动（见 §四），但 Dock 连点手感与菜单四角属主观观感，发布轮未做用户目视确认；本文件不把它写成已确认。
 3. **托盘图标未与应用图标统一**：`TrayService` 仍是自绘 `Path` 图标（同 v1.2.25 / v1.2.26 / v1.2.27）。
 4. **内存清理门禁里「键鼠必须 ≥5 分钟没动」这一条仍然没改**（同 v1.2.24 起每一版）。
 5. **测试污染 F10 仍在**：每跑一次 `-Target Test` 会往真实 `sessions\` 目录写门禁碎片文件（测试自身副作用，不影响产品运行）。
 6. 深色下键盘焦点环对比度仍为 **1.38**；`assets\screenshots\` 里的 README 配图仍是 v1.2.22 的实机像素，本轮未重抓。
-7. **未推送、未打 tag、未创建 Release**：本轮只做到本机 `git commit`（远端收尾由编排者处理，涉及凭据）。
+7. **远端收尾已完成**：发布提交 `1c3f6d5` 已推送 `origin/main`；标签 `v1.2.28` 已推送；GitHub Release **v1.2.28** 已创建（附件：`ForegroundBooster-portable-win-x64.zip` + `ForegroundBooster.exe`）。
 
 ### 六、交付表
 
@@ -70,8 +70,8 @@
 | 便携包 | `ForegroundBooster-portable-win-x64.zip` 65,909,174 字节（62.9 MB） |
 | 构建时间 | 2026-12-06 21:45:35（本轮 Publish 时间戳） |
 | 交付目录 | `「交付目录」\`（四件：exe / zip / `SHA256.txt` / `如何运行.txt`，其中 `如何运行.txt` 已含本版变化一节） |
-| 部署位 | `「部署目录」\`（旧版备份 `.bak-1228`；`FileVersion 1.2.28.0`；本轮**未启动程序**） |
-| 远端 | **未推送**、**未打 tag**、**未创建 Release**（本轮边界；收尾由编排者处理） |
+| 部署位 | `「部署目录」\`（旧版备份 `.bak-1228`；`FileVersion 1.2.28.0`；部署后**已启动**，见 §四） |
+| 远端 | 本次发布提交 `1c3f6d5` 已推送 `origin/main`；GitHub Release **v1.2.28** 已创建（附件：`ForegroundBooster-portable-win-x64.zip` + `ForegroundBooster.exe`） |
 
 ## v1.2.27 — 2026-12-04（固定高度输入框的文本区高度修复）
 
