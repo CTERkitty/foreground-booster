@@ -7,11 +7,12 @@ public sealed partial class EngineHost : IDisposable
 {
     /// <summary>
     /// 门禁被挡下之后，宿主多久再试一次（分钟）。
-    /// 为什么要有这个数：被挡的轮次不消耗 10 分钟冷却（T9 语义），如果 Timer 每 30 秒都重跑一次门禁，
-    /// 那就是"每 30 秒做一次 1 秒 CPU 双采样 + 最多 1.2 秒前台去抖"，一天两千多次 —— 远比清理本身贵。
-    /// 3 分钟是折中：用户放下鼠标后最迟 3 分钟就能被看见，采样开销只占 0.5% 的一个核。
+    /// Timer 每 10 分钟检查一次。正常节拍下不会触发 3 分钟节流，保留该节流作为护栏。
     /// </summary>
     public const int AutoGateRetryMinutes = 3;
+
+    /// <summary>自动清理定时检查间隔（分钟）。UI 和 CLI 涉及此间隔的文案一律引用此常量。</summary>
+    public const int AutoCheckMinutes = 10;
 
     /// <summary>
     /// 最近一轮「定时清理检查」的快照（T9b）。null = 引擎开启后还没检查过。
@@ -30,7 +31,7 @@ public sealed partial class EngineHost : IDisposable
 
             _nextAutoCheckUtc = null; // 新开一段运行期：第一次检查不必等节流点
             _autoCts = new CancellationTokenSource();
-            _autoTimer = new Timer(_ => TryAutoClean(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+            _autoTimer = new Timer(_ => TryAutoClean(), null, TimeSpan.FromMinutes(AutoCheckMinutes), TimeSpan.FromMinutes(AutoCheckMinutes));
         }
     }
 

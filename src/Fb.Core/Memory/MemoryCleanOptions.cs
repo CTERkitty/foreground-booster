@@ -4,7 +4,7 @@ namespace Fb.Core;
 /// T7 内存清理的全部**可配置**参数（PLAN §9.4 参数表）。
 ///
 /// <para>
-/// 一件事必须说清楚：**冷却期不在这里**。冷却期固定 10 分钟，是
+/// 一件事必须说清楚：**冷却期不在这里**。固定时长见
 /// <see cref="MemoryCleanScheduler.CooldownMinutes"/> 这个 <c>const</c>，没有选项、没有
 /// config.json 字段、没有命令行开关。理由写在 <see cref="MemoryCleanScheduler"/> 的类型注释里。
 /// </para>
@@ -41,9 +41,9 @@ public sealed record MemoryCleanOptions
 
     // 定时触发（0 = 关闭；默认 240 分钟 = 上限，同样按用户要求"拉满"）
     // 注意：默认开启高频清理会打架，所以默认值取的是**上限**（最不激进的那一端），
-    // 而不是小间隔。真正防止误伤的仍是 T9 的三道门禁 + 固定 10 分钟冷却。
+    // 而不是小间隔。真正防止误伤的仍是 T9 的三道门禁和冷却期（见 MemoryCleanScheduler.CooldownMinutes）。
     public const int DefaultIntervalMinutes = 240;
-    public const int MinIntervalMinutes = 5;
+    public const int MinIntervalMinutes = 10;
     public const int MaxIntervalMinutes = 240;
 
     // T9 空闲门禁：CPU 空闲率下限（%）
@@ -71,7 +71,7 @@ public sealed record MemoryCleanOptions
     /// <summary>阈值触发：系统内存使用率 ≥ 该百分比才清理，默认 85，范围 60–95。</summary>
     public int ThresholdPercent { get; init; } = DefaultThresholdPercent;
 
-    /// <summary>定时触发间隔（分钟）。<b>0 = 关闭</b>（默认）；打开时范围 5–240。</summary>
+    /// <summary>定时触发间隔（分钟）。<b>0 = 关闭</b>（默认）；打开时范围 10–240。</summary>
     public int IntervalMinutes { get; init; } = DefaultIntervalMinutes;
 
     // ---- T9 空闲门禁（只在"固定 60 分钟定时门"这条路径上生效）----

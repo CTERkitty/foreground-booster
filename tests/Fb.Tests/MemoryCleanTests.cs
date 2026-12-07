@@ -117,17 +117,17 @@ internal static class MemoryCleanTests
             IdleMinutes = 0,
             MaxProcesses = 500,
             ThresholdPercent = 10,
-            IntervalMinutes = 2,
+            IntervalMinutes = 5,
         }.Clamped();
 
         Assert.Equal(50, clamped.ThresholdMb);
         Assert.Equal(1, clamped.IdleMinutes);
         Assert.Equal(100, clamped.MaxProcesses);
         Assert.Equal(60, clamped.ThresholdPercent);
-        Assert.Equal(5, clamped.IntervalMinutes);
+        Assert.Equal(10, clamped.IntervalMinutes);
         Assert.True(clamped.ClampNotes.Count >= 4, "每次钳制都应留下一条可读说明");
 
-        // 0 = 关闭，不能被钳成 5（那会把"默认关闭"变成"每 5 分钟跑一次"）。
+        // 0 = 关闭，不能被钳成 10（那会把"默认关闭"变成"每 10 分钟跑一次"）。
         var off = new MemoryCleanOptions { IntervalMinutes = 0 }.Clamped();
         Assert.Equal(0, off.IntervalMinutes);
 
@@ -148,14 +148,14 @@ internal static class MemoryCleanTests
     }
 
     // ------------------------------------------------------------------
-    // 2. 冷却期：固定 10 分钟，且没有配置入口
+    // 2. 冷却期：固定 30 分钟，且没有配置入口
     // ------------------------------------------------------------------
 
     [Test]
-    public static void MemoryCooldownIsFixedTenMinutesAndNotConfigurable()
+    public static void MemoryCooldownIsFixedThirtyMinutesAndNotConfigurable()
     {
-        Assert.Equal(10, MemoryCleanScheduler.CooldownMinutes);
-        Assert.Equal(TimeSpan.FromMinutes(10), MemoryCleanScheduler.Cooldown);
+        Assert.Equal(30, MemoryCleanScheduler.CooldownMinutes);
+        Assert.Equal(TimeSpan.FromMinutes(30), MemoryCleanScheduler.Cooldown);
 
         // 反射证明"不可配置"：Options 上没有 cooldown 字段，内存清理的配置模型里也没有。
         var offenders = typeof(MemoryCleanOptions)
@@ -184,7 +184,7 @@ internal static class MemoryCleanTests
         Assert.Equal("cooling", decision.BlockedReason);
         Assert.Equal("skipped:cooling", decision.SkipToken);
         Assert.NotNull(decision.CooldownRemaining);
-        Assert.True(decision.CooldownRemaining!.Value.TotalMinutes is > 5.9 and < 6.1);
+        Assert.True(decision.CooldownRemaining!.Value.TotalMinutes is > 25.9 and < 26.1);
     }
 
     [Test]
@@ -196,7 +196,7 @@ internal static class MemoryCleanTests
             store: null,
             cleaner: Cleaner(new Dictionary<int, long>()),
             clock: () => now,
-            lastRunUtc: now.AddMinutes(-11));
+            lastRunUtc: now.AddMinutes(-31));
 
         var decision = scheduler.Evaluate(new MemoryStatus(true, 32L << 30, 1L << 30, 90, now, 0), now);
 

@@ -48,7 +48,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
     // ---- T9b：定时清理状态（空闲门禁判定） ----
     // 只缓存"上一轮快照的引用"，引用没变就不刷新属性 —— 否则每秒都会给 5 个 TextBlock 发一次 PropertyChanged。
     private MemoryGateStatus? _lastGateSnapshot;
-    private string _gateCheckedText = "上次检查：还没有检查过（引擎开启后每 30 秒检查一次）";
+    private string _gateCheckedText = $"上次检查：还没有检查过（引擎开启后每 {EngineHost.AutoCheckMinutes} 分钟检查一次）";
     private string _gateDecisionText = string.Empty;
     private string _gateReasonText = string.Empty;
     private string _gateDetailText = string.Empty;
@@ -272,6 +272,10 @@ public sealed class MemoryPanelViewModel : ObservableObject
 
     // ---------------- 定时清理状态（门禁判定，T9b） ----------------
 
+    public string GateIntervalNote => $"自动清理每 {EngineHost.AutoCheckMinutes} 分钟检查一次：先判「CPU 是否空闲 / 键鼠是否空闲 / 前台是否全屏游戏」，全部通过才动手。这一块显示引擎真实判过的那一轮。";
+
+    public string CooldownNote => $"被门禁或冷却挡下的轮次不消耗 {MemoryCleanScheduler.CooldownMinutes} 分钟冷却。手动清理不受门禁限制（点了就动手）。";
+
     public string GateCheckedText
     {
         get => _gateCheckedText;
@@ -317,7 +321,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
         _lastGateSnapshot = status;
         if (status is null)
         {
-            GateCheckedText = "上次检查：还没有检查过（引擎开启且勾了自动清理后，每 30 秒检查一次）";
+            GateCheckedText = $"上次检查：还没有检查过（引擎开启且勾了自动清理后，每 {EngineHost.AutoCheckMinutes} 分钟检查一次）";
             GateDecisionText = "判定：—";
             GateReasonText = string.Empty;
             GateDetailText = string.Empty;

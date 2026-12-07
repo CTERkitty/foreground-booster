@@ -23,7 +23,7 @@ namespace Fb.Core;
 ///
 /// <para>
 /// <b>为什么不进 config.json</b>：本项目有"固定、不可调的产品策略常量"这一先例
-/// （见 <see cref="MemoryCleanScheduler.CooldownMinutes"/> 的 10 分钟冷却，UI 里明确写"固定，不可调"）。
+/// （冷却期见 <see cref="MemoryCleanScheduler.CooldownMinutes"/>，UI 里明确写"固定，不可调"）。
 /// 这条提醒属于同一类：它是一次性行为提示，不是需要长期调参的功能；每加一个配置键就多一份
 /// 旧配置兼容面与文档负担。要改阈值时改这里的常量即可（判据全部集中在此类型，UI 不持有阈值）。
 /// </para>
@@ -76,7 +76,7 @@ public readonly record struct ManualCleanReminderDecision(
 /// <b>只吃两个输入</b>：手动清理发生的时刻、以及这一次的释放量（
 /// <see cref="MemoryCleanResult.TotalReleasedBytes"/>，即用户在结果里看到的那一个数）。
 /// 自动清理（阈值 / 定时 / 退出游戏后）**不参与**计数——本条提醒针对的是用户反复手动的行为，
-/// 自动路径的频率由门禁与 10 分钟冷却决定，与他无关。
+/// 自动路径的频率由门禁与冷却期（见 <see cref="MemoryCleanScheduler.CooldownMinutes"/>）决定，与他无关。
 /// </para>
 ///
 /// <para>

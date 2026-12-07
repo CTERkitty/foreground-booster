@@ -49,7 +49,7 @@ public static class UiText
     /// <summary>
     /// 定时清理门禁的判定原因（T9b）。token 来自 <see cref="MemoryCleanGate"/> 与调度器：
     /// 通过是 "idle"；被挡是 cpu-busy / input-active / fullscreen / *-unavailable / foreground-unknown；
-    /// 门禁过了但距上次清理不足 10 分钟是 "cooling"。UI 只显示这里的中文，不直接显示 token。
+    /// 门禁过了但距上次清理仍在冷却期内（见 MemoryCleanScheduler.CooldownMinutes）是 "cooling"。UI 只显示这里的中文，不直接显示 token。
     /// </summary>
     public static string HumanizeGateReason(string? token) => token switch
     {

@@ -9,7 +9,7 @@ namespace Fb.App.Engine;
 /// <list type="bullet">
 /// <item>所有事件都在"后台线程"触发，UI 订阅方自己 Dispatcher 回写（任务书要求：不在引擎线程碰控件）。</item>
 /// <item>前台切换与批量落地用 <see cref="_applyGate"/> 串行化，避免两个线程同时写同一个进程。</item>
-/// <item>自动清理用独立 <see cref="Timer"/>，30 秒 tick 一次，判定在后台完成。</item>
+/// <item>自动清理用独立 <see cref="Timer"/>，每 10 分钟 tick 一次，判定在后台完成。</item>
 /// </list>
 /// </summary>
 public sealed partial class EngineHost : IDisposable
@@ -45,8 +45,8 @@ public sealed partial class EngineHost : IDisposable
     private bool _disposed;
 
     // ---- T9b：空闲门禁接线（MemoryCleanGate）的状态 ----
-    // 单飞标记：门禁一轮要 1 秒 CPU 双采样 + 最多 1.2 秒前台去抖，而 Timer 是 30 秒一拍，
-    // 万一机器卡顿让一轮超过 30 秒，绝不能两轮叠在一起同时采样/同时修剪。
+    // 单飞标记：门禁一轮要 1 秒 CPU 双采样 + 最多 1.2 秒前台去抖，而 Timer 是 10 分钟一拍，
+    // 万一机器卡顿让一轮超过 10 分钟，绝不能两轮叠在一起同时采样/同时修剪。
     private int _autoRoundRunning;
     // 门禁被挡下后的重试节流点：被挡的轮次很便宜（只是不干活），但门禁采样本身不便宜。
     private DateTime? _nextAutoCheckUtc;

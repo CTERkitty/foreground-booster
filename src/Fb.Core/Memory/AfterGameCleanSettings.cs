@@ -41,7 +41,7 @@ public sealed record AfterGameCleanSettings
     /// <summary>默认最小间隔 30 分钟（用户裁决；任务书里旧稿的"5 分钟"已作废）。</summary>
     public const int DefaultMinIntervalMinutes = 30;
 
-    /// <summary>下限 10 分钟：与固定的冷却期同量级，不允许调到"刚清完又清"。</summary>
+    /// <summary>下限 10 分钟：避免调到"刚清完又清"。</summary>
     public const int MinMinIntervalMinutes = 10;
 
     /// <summary>上限 24 小时。</summary>

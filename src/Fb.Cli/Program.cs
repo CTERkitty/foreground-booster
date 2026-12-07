@@ -76,7 +76,7 @@ internal static class Program
         "                       --threshold-mb N   candidate working-set floor (default 300, 50-2000)",
         "                       --json             JSON on stdout, human summary on stderr",
         "                       --purge-standby    request low-priority standby purge (needs admin)",
-        "              Cooldown is a fixed 10 minutes and cannot be configured.",
+        "              Cooldown is a fixed 30 minutes and cannot be configured.",
         "",
         "Common options:",
         "  --help, -h, -?   Show this help and exit with code 0.",

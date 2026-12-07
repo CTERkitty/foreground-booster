@@ -1,6 +1,7 @@
 <UserControl x:Class="Fb.App.Views.MemoryPanelView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:Fb.Core;assembly=Fb.Core"
              Background="Transparent"
              IsVisibleChanged="OnIsVisibleChanged">
     <ScrollViewer 
@@ -86,7 +87,9 @@
 
                     <CheckBox Content="按固定间隔自动清理"
                               IsChecked="{Binding IntervalEnabled, Mode=TwoWay}" />
-                    <Slider Minimum="5" Maximum="240" TickFrequency="5" IsSnapToTickEnabled="True"
+                    <Slider Minimum="{Binding Source={x:Static core:MemoryCleanOptions.MinIntervalMinutes}, Mode=OneTime}"
+                            Maximum="{Binding Source={x:Static core:MemoryCleanOptions.MaxIntervalMinutes}, Mode=OneTime}"
+                            TickFrequency="5" IsSnapToTickEnabled="True"
                             Value="{Binding IntervalMinutes, Mode=TwoWay}" Margin="0,4,0,0" />
                     <TextBlock Text="{Binding IntervalText}" Style="{StaticResource DimText}" />
                     <TextBlock Text="{Binding CooldownText}" Style="{StaticResource DimText}" />
@@ -105,7 +108,7 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="定时清理状态" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Text="自动清理每 30 秒检查一次：先判「CPU 是否空闲 / 键鼠是否空闲 / 前台是否全屏游戏」，全部通过才动手。这一块显示引擎真实判过的那一轮。"
+                    <TextBlock Text="{Binding GateIntervalNote}"
                                Style="{StaticResource DimText}" Margin="0,-10,0,14" />
 
                     <TextBlock Text="{Binding GateCheckedText}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
@@ -117,7 +120,7 @@
                     <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,14,0,12" />
 
                     <TextBlock Text="{Binding GateNextText}" TextWrapping="Wrap" />
-                    <TextBlock Text="被门禁或冷却挡下的轮次不消耗 10 分钟冷却。手动清理不受门禁限制（点了就动手）。"
+                    <TextBlock Text="{Binding CooldownNote}"
                                Style="{StaticResource DimText}" />
                 </StackPanel>
             </Border>

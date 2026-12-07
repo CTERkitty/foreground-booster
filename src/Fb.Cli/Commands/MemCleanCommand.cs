@@ -381,7 +381,7 @@ public static partial class MemCleanCommand
         writer.WriteLine("  --idle-minutes N       本轮要求的用户空闲分钟数（默认 5，范围 1-30）");
         writer.WriteLine("  --max-processes N      单次修剪上限（默认 30，范围 5-100）");
         writer.WriteLine("  --threshold-percent N  阈值触发百分比（默认 85，范围 60-95）");
-        writer.WriteLine("  --interval-minutes N   定时触发间隔，0=关闭（默认 0，范围 5-240）");
+        writer.WriteLine($"  --interval-minutes N   定时触发间隔，0=关闭（默认 0，范围 {MemoryCleanOptions.MinIntervalMinutes}-{MemoryCleanOptions.MaxIntervalMinutes}）");
         writer.WriteLine("  --save                 把本轮生效参数写回 config.json 的 memClean 段");
         writer.WriteLine("  --purge-standby        显式请求低优先级 standby 清理（普通权限会返回 not-admin）");
         writer.WriteLine("                         保守档才需要它；激进档（手动默认）一律清全部待命页");
@@ -401,9 +401,9 @@ public static partial class MemCleanCommand
         writer.WriteLine("  --idle-cpu-percent N   整机 CPU 空闲率下限（默认 80，范围 50-99，GetSystemTimes 双采样 1 秒）");
         writer.WriteLine("  --idle-input-minutes N 距上次键鼠输入的分钟数下限（默认 5，范围 1-60，GetLastInputInfo）");
         writer.WriteLine("                         第三门是「前台不是全屏」（复用 T3 的全屏判定，无开关）。");
-        writer.WriteLine("                         任一不满足 → skipped:<reason>，且不消耗 10 分钟冷却期。");
+        writer.WriteLine("                         任一不满足 → skipped:<reason>，且不消耗 30 分钟冷却期。");
         writer.WriteLine("                         定时节奏固定 60 分钟，不可配置。");
         writer.WriteLine();
-        writer.WriteLine("冷却期固定 10 分钟，不可配置：冷却内的调用返回 skipped:cooling 且不动作。");
+        writer.WriteLine("冷却期固定 30 分钟，不可配置：冷却内的调用返回 skipped:cooling 且不动作。");
     }
 }

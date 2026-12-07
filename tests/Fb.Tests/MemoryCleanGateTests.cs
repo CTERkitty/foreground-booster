@@ -281,7 +281,7 @@ internal static class MemoryCleanGateTests
         scheduler.RunScheduledAsync(dryRun: false, gate: Gate()).GetAwaiter().GetResult();
         Assert.NotNull(scheduler.LastRunUtc);
 
-        // 同一时刻再来一轮：门禁仍是全过，但必须被 10 分钟冷却挡下。
+        // 同一时刻再来一轮：门禁仍是全过，但必须被 30 分钟冷却挡下。
         var again = scheduler.RunScheduledAsync(dryRun: false, gate: Gate()).GetAwaiter().GetResult();
         Assert.Equal("blocked", again.Trigger);
         Assert.Equal(MemoryCleanScheduler.CoolingReason, again.BlockedBy);

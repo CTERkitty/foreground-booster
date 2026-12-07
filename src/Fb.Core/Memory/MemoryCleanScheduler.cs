@@ -17,8 +17,8 @@ public readonly record struct MemoryCleanDecision(
 }
 
 /// <summary>
-/// 触发决策：阈值触发（PLAN §9.4 阈值 85%，范围 60–95）+ 定时触发（默认关闭，5–240 分钟），
-/// 两者都必须让路给**固定 10 分钟冷却期**。
+/// 触发决策：阈值触发（PLAN §9.4 阈值 85%，范围 60–95）+ 定时触发（默认关闭，10–240 分钟），
+/// 两者都必须让路给**固定 30 分钟冷却期**。
 ///
 /// <para>
 /// <b>为什么冷却期是硬编码常量而不是配置项</b>（任务书要求，这里留下理由）：
@@ -31,15 +31,15 @@ public readonly record struct MemoryCleanDecision(
 /// </para>
 ///
 /// <para>
-/// 另一种触发也不绕过它：<c>IntervalMinutes</c> 打开后，仍然受 10 分钟冷却约束，
-/// 所以把间隔设成 5 分钟也不会真的每 5 分钟清一次（最密 10 分钟一次），
+/// 另一种触发也不绕过它：<c>IntervalMinutes</c> 打开后，仍然受 30 分钟冷却约束，
+/// 所以把间隔设成 10 分钟也不会真的每 10 分钟清一次（最密 30 分钟一次），
 /// 并存时会被记为 <c>skipped:cooling</c>。
 /// </para>
 /// </summary>
 public sealed class MemoryCleanScheduler
 {
     /// <summary>固定冷却期（分钟）。**不可配置**，见类型注释。</summary>
-    public const int CooldownMinutes = 10;
+    public const int CooldownMinutes = 30;
 
     /// <summary>固定冷却期。</summary>
     public static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(CooldownMinutes);
@@ -189,10 +189,10 @@ public sealed class MemoryCleanScheduler
     /// <summary>
     /// T9 定时门：**先过空闲门禁，通过才清理**（顺序固定：门禁 → 冷却 → 清理）。
     ///
-    /// <para>为什么门禁在冷却之前：冷却期的语义是"距上次真实清理不足 10 分钟就别再清"，
+    /// <para>为什么门禁在冷却之前：冷却期的语义是"距上次真实清理不足 30 分钟就别再清"，
     /// 而门禁的语义是"现在这台机器不是在玩/不是在忙"。先判门禁有两点好处：
     /// ① 被门禁挡下的轮次**不消耗**冷却期（<see cref="LastRunUtc"/> 不动），
-    /// 于是"跳过一次"不会连带吃掉下一个 10 分钟窗口；
+    /// 于是"跳过一次"不会连带吃掉下一个 30 分钟窗口；
     /// ② 日志里先出现的总是门禁实测值，排障时一眼就能看出"是忙还是被冷却挡的"。</para>
     ///
     /// <para>另外两类"不消耗"的东西：<b>不顺延</b>。被挡下的轮次不会把下一次提前或延后半小时，
