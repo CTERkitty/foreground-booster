@@ -259,7 +259,7 @@
                         <ControlTemplate TargetType="Button">
                             <Grid>
                                 <Border x:Name="Capsule" CornerRadius="38" Background="{TemplateBinding Background}"
-                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="2"
                                         Effect="{DynamicResource ShadowCapsuleEffect}">
                                 </Border>
                                 <Border x:Name="Hover" CornerRadius="38" Background="{DynamicResource HoverOverlayBrush}" Visibility="Collapsed" />

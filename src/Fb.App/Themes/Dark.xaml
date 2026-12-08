@@ -107,7 +107,7 @@
     <!-- 滚动条滑块（深色下与 ControlBorderBrush 同值，浅色下取值不同，故独立成键） -->
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4A4D55" />
     <!-- 主开关胶囊选中态的描边（比 PrimaryButton 的 AccentBorderBrush 更亮一档） -->
-    <SolidColorBrush x:Key="CapsuleAccentBorderBrush" Color="#7FB0FF" />
+    <SolidColorBrush x:Key="CapsuleAccentBorderBrush" Color="#6CB0FF" />
 
     <!-- ============================================================
          以下 15 个键是 T9 新增：把原先散落在 App.xaml / C# 里的、按深底调的

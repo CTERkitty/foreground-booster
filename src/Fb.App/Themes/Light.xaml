@@ -106,7 +106,7 @@
     <!-- 选中段/选中列表项的文字：深色下是白字压深灰，浅色下是深字压浅灰（不能沿用白色） -->
     <SolidColorBrush x:Key="SegmentSelectedTextBrush" Color="#1C1C1E" />
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#AEAEB8" />
-    <SolidColorBrush x:Key="CapsuleAccentBorderBrush" Color="#4A80E0" />
+    <SolidColorBrush x:Key="CapsuleAccentBorderBrush" Color="#3F80E0" />
 
     <!-- ============================================================
          T9 新增 16 个键，与 Dark.xaml 同名同数。分四组：
