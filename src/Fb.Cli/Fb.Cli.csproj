@@ -11,8 +11,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- 版本号与 GUI / Core 三处保持一致（这里不写死具体版本，避免注释自身漂移）；
          命令行打印的版本直接读这个值，不硬编码。 -->
-    <Version>1.2.29</Version>
-    <FileVersion>1.2.29.0</FileVersion>
+    <Version>1.2.30</Version>
+    <FileVersion>1.2.30.0</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>

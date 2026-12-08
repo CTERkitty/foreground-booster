@@ -1,9 +1,9 @@
-# ForegroundBooster 测试矩阵（v1.2.29 交付版）
+# ForegroundBooster 测试矩阵（v1.2.30 交付版）
 
-被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.29，自包含单文件 win-x64）
+被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.30，自包含单文件 win-x64）
 SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致）
 体积：见交付目录实际字节数
-测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）→ 2026-12-04（v1.2.26）→ 2026-12-04（v1.2.27）→ 2026-12-06（v1.2.28）→ 2026-12-07（v1.2.29）
+测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）→ 2026-12-04（v1.2.26）→ 2026-12-04（v1.2.27）→ 2026-12-06（v1.2.28）→ 2026-12-07（v1.2.29）→ 2026-12-09（v1.2.30）
 测试机：<主机名> / Windows 10.0.26100 / 单用户日常主力机（测试期间正在使用）
 测试身份：`%COMPUTERNAME%\%USERNAME%`，`IsInRole(Administrator) = False`（全程非管理员）
 执行者：T6 构建/发布（devops-engineer，13 条基线）+ T14 交付验收（lead，补 4 条 v1.2 用例）+ 本轮 W1/W2/W7/T9 各任务执行者（v1.2.22 的 4 条用例）+ R1 发布交付（devops-engineer，v1.2.23 的打包 / 部署 / 交付用例 47）+ R2 发布交付（devops-engineer，v1.2.24 的打包 / 部署 / 交付用例 48）+ R3 发布交付（devops-engineer，v1.2.25 的打包 / 部署 / 交付用例 49）
@@ -122,15 +122,19 @@ SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致
 
 | 52 | Dock 连点折返跳动 + 右键菜单四角直角残留的发布：升版 + 打包 + 部署 + 提交 + 推送 + Release（v1.2.28 新增） | **见下方 §52** | `build.ps1 -Target Test` **309/309 PASS**（exit 0；287 → 309，**+22 条**：`SpringToRetarget` 10 条 + `HoverLean` 12 条，一条未删）；`build.ps1 -Target Build` **0 警告 0 错误**；`Publish` / `Verify` 均 **exit 0**（Verify 五项全 `[ok]`）；部署位 `FileVersion = 1.2.28.0`、旧版备份 `.bak-1228`、SHA256 三方逐字相同；**已 commit `1c3f6d5`，并已推送 `origin/main`、已打标签 `v1.2.28`、已建 GitHub Release `v1.2.28`**（收尾由编排者执行）；**部署后已启动**（pid 33664，`tray-ready` / `engine-start` 有日志实录，`[ERROR]` 0 条；Dock 连点手感与菜单四角的目视结论仍待用户确认） |
 | 53 | 内存清理门禁检查与冷却（v1.2.29） | **见下方 §53** | 检查间隔 30 秒 → 10 分钟，冷却 10 分钟 → 30 分钟，间隔下限 5 分钟 → 10 分钟。 |
+| 54 | 胶囊锯齿修复 + 白名单与性能优化 + 窄窗与触摸适配的发布：升版 + 打包 + 部署 + 提交（v1.2.30 新增） | **见下方 §54** | `build.ps1 -Target Build` **0 警告 0 错误**（exit 0）；`build.ps1 -Target Test` **313/313 PASS**（exit 0；309 → 313，**+4 条** `ProcessClassifierTests`，一条未删）；`Publish` / `Verify` 均 **exit 0**（Verify 五项全 `[ok]`）；exe 163,764,732 字节、SHA256 `79d9a7fe…119bfa`、便携包 65,912,644 字节；部署位 `FileVersion = 1.2.30.0`、旧版备份 `.bak-1230`、SHA256 与交付目录实文件逐字相同；**部署后已重新启动**（`event=app-start version=1.2.30`，`[ERROR]` / `[WARN]` 0 条，`Responding = True`）；本轮**未推送 / 未打标签 / 未建 Release**（由编排者收尾） |
 
-统计：直接标记通过 37 条，未执行 8 条，直接标记不通过 0 条，另有 8 条发布用例逐项记录结果（共 53 条）。
+统计：直接标记通过 37 条，未执行 8 条，直接标记不通过 0 条，另有 9 条发布用例逐项记录结果（共 54 条）。
+单元测试本轮为 **313 条全 PASS**（309 → 313，新增 4 条分类器用例，一条未删）。
 （未执行的 8 条全部是「本机无法安全制造该场景」，逐条写了原因与用户自测步骤，无一条写成通过。
-第 46、47、48、49、50、51、52、53 八条是「见下方」的发布 / 交付用例：第 47 条内部**只有 `SelfTest` 一项为 exit 1**
+第 46、47、48、49、50、51、52、53、54 九条是「见下方」的发布 / 交付用例：第 47 条内部**只有 `SelfTest` 一项为 exit 1**
 （既有环境障碍，非本版产物，已用交叉实验 + 等价验证定位），其余各项 —— 单元测试 227/227、
 `Publish`、`Verify`、部署与版本资源、启动验证、交付四件 —— **全部通过**；
 第 48 条的各项结果见 §48；第 49 条的各项结果见 §49；第 50 条的各项结果见 §50；第 51 条的各项结果见 §51；
 第 52 条的各项结果见 §52 —— 其中「启动验证」一项已在收尾轮完成（部署位启动，见 §52.6），
-Dock 连点手感与菜单四角的**真机目视**结论仍待用户确认。）
+Dock 连点手感与菜单四角的**真机目视**结论仍待用户确认；
+第 53 条的各项结果见 §53；第 54 条的各项结果见 §54 —— 其中「175% 缩放下的锯齿量化」只做到离屏复刻、
+「触摸纵向滑动」靠用户实测（2026-12-09 确认）而非自动化，两条均未写成自动化通过。）
 
 ---
 
@@ -2407,5 +2411,72 @@ dist file count : 6
 - Publish 和 Verify 均返回 0。交付四件齐备，部署 `FileVersion` 为 `1.2.29.0`，EXE 和校验文件一致。
 - 初次运行发现滑块的 WPF 属性要求 `Double`。直接用整数常量赋值会抛出 `XamlParseException`，改用单次绑定完成类型转换后重新构建验证。
 - 最终部署后进程持续响应，最新日志有 `event=app-start version=1.2.29`，错误和异常堆栈均为 0。内存页目视确认「每 10 分钟检查一次」「不消耗 30 分钟冷却」。
+
+## 54. 胶囊锯齿修复 + 白名单与性能优化 + 窄窗与触摸适配的发布（v1.2.30 新增）
+
+### 54.1 升版与文档
+
+| 对象 | 改动 |
+|---|---|
+| 版本号 | `src\Fb.App\Fb.App.csproj:24-26`（`Version` / `AssemblyVersion` / `FileVersion`）→ `1.2.30` / `1.2.30.0` / `1.2.30.0`；`src\Fb.Core\Fb.Core.csproj:12-13` → `1.2.30` / `1.2.30.0`；`src\Fb.Cli\Fb.Cli.csproj:14-15` → `1.2.30` / `1.2.30.0`（`Fb.Core` / `Fb.Cli` 无显式 `AssemblyVersion`，本次**未新增**该属性） |
+| `docs\CHANGELOG.md` | 顶部新增 `## v1.2.30 — 2026-12-09` 段落（6 小节：动机 / 改动 / 影响面 / 验证 / 未做项 / 交付表）。锯齿那条写「**修复电源胶囊圆弧边缘的台阶感**：描边加粗到 2 DIP 并降低其对比度」，给出量化 **29.0 → 约 2.8 级**，**未使用**「彻底解决 / 完美」一类字样 |
+| `docs\TEST-MATRIX.md` | 标题改 v1.2.30 交付版；被测对象版本声明 → `v1.2.30`；测试时间轴追加 `2026-12-09（v1.2.30）`；新增第 54 行；统计段改「另有 9 条发布用例（共 54 条）」并补记「单元测试 313 条全 PASS」；文末新增本 §54 |
+| `README.md` | 第 7 行版本行 → **`v1.2.30`**，测试数 `309/309` → **`313/313`** |
+| `docs\USER-GUIDE.md` | 三处版本声明（标题 / 适用对象 / §6.6「当前 `1.2.30`」）；界面导航段补一句默认宽度 980 DIP 与触摸纵向滑动；§6.1 第 3 层白名单补记本版新增的 15 条 |
+| `docs\how-to-run.txt` | 首行 → **`v1.2.30`**；新增第 34 节（本版变化）。该文件在打包**之前**定稿，故随包复制的 `如何运行.txt` 已是本版文案（31,346 字节） |
+
+**源码零改动**：`src\` 与 `tests\` 在三个功能提交（`30dc288` / `7338653` / `ce5c5ed`）之后**一行未动**，本轮只改版本号与文档。
+
+### 54.2 构建 / 测试 / 打包
+
+```text
+[build.ps1] target=Build dotnet=8.0.428
+已成功生成。
+    0 个警告
+    0 个错误
+[build.ps1] Build completed OK            exit 0
+
+313/313 passed, 0 failed.
+RESULT: PASS
+[build.ps1] tests passed                  exit 0
+```
+
+| 项目 | 结果 |
+|---|---|
+| `build.ps1 -Target Build` | **exit 0**，**0 警告 0 错误** |
+| `build.ps1 -Target Test` | **exit 0**，**313 / 313 passed, 0 failed. RESULT: PASS**（309 → 313，**+4** 条 `ProcessClassifierTests`，一条未删） |
+| `package.ps1`（Publish） | **exit 0**，publish **35.2 s**；exe `163,764,732` 字节；SHA256 `79d9a7fe54ef6560ecc0412ddb99dd14b03ed25f83639ffc0f2c8c6201119bfa`；zip `65,912,644` 字节；时间戳 `2026-12-09 03:50:07`；收尾自动 Verify 五项全 `ok` |
+| `package.ps1 -Target Verify` | **exit 0**，在**「交付目录」**上复跑：五项全 `[ok]`（exe 存在 / 唯一 exe / SHA256 相符 / 便携 zip 在 / `如何运行.txt` 在） |
+
+### 54.3 部署与启动验证
+
+1. **备份**：`ForegroundBooster.exe.bak-1230`（`163,764,732` 字节，即部署前的 v1.2.29 构建）。
+2. **关闭旧进程**：先 `CloseMainWindow()`；本程序的窗口关闭语义是**隐藏到托盘**（`MainWindow.xaml.cs:356-361` 里 `e.Cancel = true; Hide()`），因此 6 秒后进程仍存活（`MainWindowHandle` 归 0），按预案 **`Kill()`** 收尾。
+3. **覆盖**：exe + `SHA256.txt` + `如何运行.txt` 三件复制到**「部署目录」**。
+4. **核对版本与哈希**：`FileVersion = 1.2.30.0`、`ProductVersion = 1.2.30+ce5c5edf`；部署位 exe SHA256 = 交付目录 exe SHA256 = `SHA256.txt` 首字段 → **ALL_EQUAL = True**（三方逐字相同）。
+5. **重新启动**：`ProcessStartInfo{ UseShellExecute = false }`（不经 `Start-Process`，那条路在本机被拦 `ERROR_CANCELLED`），等 **15 秒**；pid **9796**、`Responding = True`、窗口标题「前台增效器」、单实例（仅 1 个进程）。
+6. **日志实证**（`%LOCALAPPDATA%\ForegroundBooster\logs\` 最新 `fb-20261209-004.log`）：
+
+```text
+event=app-start version=1.2.30 elevated=True logLevel=Info launch=manual
+event=tray-ready
+event=hotkey-registered gesture=Ctrl+Alt+Shift+R
+event=auto-resume scheduled delaySec=3 tier=Standard
+event=startup-done engine=stopped rememberedEnabled=true rememberedTier=Standard
+event=recover-scan files=4028 closed-skipped=4023 parsed=5 elapsedMs=299
+event=engine-start session=20261209-035231-9796-855830d3 tier=Standard trigger=auto-resume:lastrun scope=all
+event=auto-resume result=on
+event=startup-recovery stale=1 restored=375
+event=engine-initial-apply rows=576 decisions=288
+```
+
+`event=app-start version=1.2.30` **1 条**、`[ERROR]` **0 条**、`[WARN]` **0 条**。`startup-recovery stale=1 restored=375` 正是第 2 步强制结束旧进程后被补做的回滚，符合设计预期（崩溃/强杀后下次启动自动复原）。
+
+### 54.4 本节未验证项（如实列出）
+
+1. **175% 缩放下的锯齿量化只做到离屏复刻**：`29.0 → 约 2.8 级` 是离屏逐像素采样结果，不是真机 175% DPI 下对运行中窗口的逐像素采样；真机结论为目视判断。
+2. **触摸纵向滑动靠用户实测，不是自动化验证**：`PanningMode` 无自动化覆盖，结论来自用户 2026-12-09 在触摸屏上的实际确认。
+3. **未做旧进程的「优雅退出（退出并恢复）」**：本程序没有命令行退出开关，窗口关闭=隐藏到托盘，故按预案改为强制结束 + 依赖启动期 `startup-recovery` 复原（已实证 `restored=375`）。用户配置里的「上次运行档位/开关意图」未被改动（`rememberedEnabled=true` 原样，`auto-resume result=on`）。
+4. **推送 / 标签 / Release 未做**：本轮只提交本地 commit，远端三项由编排者用凭据收尾。
 - 滑块范围 10–240 分钟，实际拖动 240 → 230 → 240。点击一次「立即清理」显示结果，并新增一条清理历史。
 - 完整的 10 分钟门禁及 30 分钟冷却周期未做真机计时。

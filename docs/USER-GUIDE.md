@@ -1,6 +1,6 @@
-# ForegroundBooster（前台增效器）用户手册 v1.2.29
+# ForegroundBooster（前台增效器）用户手册 v1.2.30
 
-适用对象：`<交付目录>\ForegroundBooster.exe`（自包含单文件，win-x64，版本 1.2.29）
+适用对象：`<交付目录>\ForegroundBooster.exe`（自包含单文件，win-x64，版本 1.2.30）
 配套文档：`README.md`（这是什么 / 怎么构建）、`docs\TEST-MATRIX.md`（测试矩阵实测结果）、
 `如何运行.txt`（最短上手，和 exe 放在一起）
 
@@ -8,6 +8,9 @@
 `主控制`（§2）、`内存清理`（§3）、`CPU 拓扑`（§5）、`电源`（§5.5）、`设置`（§6）——
 点击即在内容区切换，白色发光块会滑到当前页。窗口左上角三个圆点是最小化 / 最大化 / 关闭
 （关闭 = 最小化到托盘，不退出程序；真正退出请用主控制页的开关关闭后再从托盘菜单退出）。
+
+窗口默认宽度为 980 DIP（= 最小宽度，v1.2.30 起由 1180 收窄），一打开就是窄窗，仍可往宽拖；
+触摸屏上五个页面与下拉列表支持手指纵向滑动，表格（DataGrid）本来就支持，未改动。
 
 ---
 
@@ -161,7 +164,9 @@
   nvcontainer, NVDisplay.Container`。
 - 第 2 层（反作弊 / DRM，内置不可删）：`vgc, vgk, EasyAntiCheat, EasyAntiCheat_EOS, BEService,
   BEDaisy, mhyprot*`。
-- 第 3 层（共存工具，内置不可删）：`ProcessLasso, WallpaperEngine, Everything`。
+- 第 3 层（共存工具，内置不可删）：`ProcessLasso, WallpaperEngine, Everything`，以及 v1.2.30 起新增的
+  远程控制 / 串流 10 条（ToDesk、向日葵、AnyDesk、TeamViewer、RustDesk、Parsec、Moonlight、Sunshine 等）
+  与游戏加速器 5 条（网易 UU 的 `uu` / `uupro`、迅游 / 雷神的 `leigod` 系、奇游）。
 - 你可以自己「添加 / 删除所选」追加用户白名单（存在配置里，立即生效）。
 - 另外：session 0 的进程、系统关键进程、System32 核心组件也会被判 `system` 跳过（见 `TEST-MATRIX.md` 第 8 条实测数据）。
 
@@ -187,7 +192,7 @@
 - 默认关闭；不确定就不要开。
 
 ### 6.6 关于（v1.2 新增）
-- 显示程序名「前台增效器」、版本号（当前 `1.2.29`）、**数据目录** `%LOCALAPPDATA%\ForegroundBooster\`
+- 显示程序名「前台增效器」、版本号（当前 `1.2.30`）、**数据目录** `%LOCALAPPDATA%\ForegroundBooster\`
   （配置、快照、日志都在它下面）、**当前日志目录**（日志级别为 `Off` 时显示「日志已关闭」）。
 - 这两个路径框可以选中复制，排查问题时直接贴给别人。
 - 版本号的唯一来源是 `Fb.App.csproj` 的 `<Version>`；启动日志里的 `event=app-start version=` 与
