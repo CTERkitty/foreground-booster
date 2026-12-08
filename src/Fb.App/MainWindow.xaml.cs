@@ -150,7 +150,10 @@ public partial class MainWindow : Window
         base.OnSourceInitialized(e);
 
         MeasureDesktop();
-        var w = Math.Min(1240, Math.Max(760, _dipWork.Width - 90));
+        // 默认宽度取最窄（= MinWidth 980）：用户要求启动即窄；只有工作区比它还窄时才跟随屏幕。
+        // MinWidth 在 XAML 里固定为 980，运行期可读（非 NaN），这里直接以它为下限来源，避免两处魔法数漂移。
+        var minW = double.IsNaN(MinWidth) || MinWidth <= 0 ? 980.0 : MinWidth;
+        var w = Math.Min(minW, _dipWork.Width);
         var h = Math.Min(960, Math.Max(540, _dipWork.Height - 130));
         Width = w;
         Height = h;

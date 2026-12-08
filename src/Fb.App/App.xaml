@@ -637,7 +637,8 @@
                                             MinWidth="{Binding PlacementTarget.ActualWidth, RelativeSource={RelativeSource AncestorType=Popup}}"
                                             Effect="{DynamicResource ShadowPopupEffect}">
                                         <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto"
-                                                      HorizontalScrollBarVisibility="Disabled">
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      PanningMode="VerticalOnly">
                                             <ItemsPresenter />
                                         </ScrollViewer>
                                     </Border>

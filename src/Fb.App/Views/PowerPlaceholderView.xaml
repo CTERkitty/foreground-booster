@@ -7,7 +7,7 @@
     <!-- 绑定说明（T10）：MainWindow 会把自己的 DataContext 压到这个视图上，所以这里所有绑定都走
          ElementName=Root → Vm.xxx，视图自己持有 PowerViewModel（见 code-behind）。
          这样不用改 MainWindow.xaml 就能拿到电源页自己的 VM。 -->
-    <ScrollViewer 
+    <ScrollViewer PanningMode="VerticalOnly"
                   VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="28,18,28,118">
 

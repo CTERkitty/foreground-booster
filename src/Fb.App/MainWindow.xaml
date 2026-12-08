@@ -5,7 +5,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:controls="clr-namespace:Fb.App.Controls"
         Title="前台增效器"
-        Height="900" Width="1180" MinHeight="660" MinWidth="980"
+        Height="900" Width="980" MinHeight="660" MinWidth="980"
         AllowsTransparency="True"
         Background="Transparent"
         FontFamily="{StaticResource UiFont}"

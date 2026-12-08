@@ -111,7 +111,7 @@
 
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer PanningMode="VerticalOnly" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
         <!-- 底部留 118px：悬浮 Dock 覆盖在内容之上，滚到底时最后一张卡片不会被挡住 -->
         <StackPanel Margin="28,18,28,118">
 
