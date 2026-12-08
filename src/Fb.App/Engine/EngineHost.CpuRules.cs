@@ -10,7 +10,7 @@ namespace Fb.App.Engine;
 /// <list type="number">
 ///   <item>
 ///     <b>设</b> = 引擎 Start 的全量落地（<c>DecideAll</c>，命中规则的进程自动带上
-///     <see cref="ProcessField.AffinityMask"/> 规则）+ 本文件这个 30 秒兜底定时器补"首次出现"
+///     <see cref="ProcessField.AffinityMask"/> 规则）+ 本文件这个 60 秒兜底定时器补"首次出现"
 ///     （引擎运行期间新启动、命中规则、但从不进前台的进程，全量落地那一轮看不见它们）。
 ///   </item>
 ///   <item>
@@ -33,7 +33,7 @@ namespace Fb.App.Engine;
 /// <b>⛔ 约束 A —— 「不做维持」的边界（用户明确裁决，实施时不许越界）</b>
 /// </para>
 /// <para>
-/// 30 秒兜底定时器**只对"首次出现"设一次**：某个进程实例在本会话第一次被看见时设一次核心，
+/// 60 秒兜底定时器**只对"首次出现"设一次**：某个进程实例在本会话第一次被看见时设一次核心，
 /// 之后**永不重设**。程序自己把亲和性改回去、或第三方把它改掉，我们**都不追** ——
 /// 否则这个定时器就变成了变相的"维持"（反复抢），而用户明确厌恶那个模式
 /// （草案第 355 行：「真正被砍掉的是维持」，以及 L17 的裁决）。
@@ -57,17 +57,17 @@ namespace Fb.App.Engine;
 /// <see cref="PolicyRole.Background"/> 出决策，改写成"压制"。**只有前后台真的变了才会算这一遍**。
 /// </para>
 /// <para>
-/// 本文件的 30 秒定时器**不参与前后台判定**：它只在"首次出现"那一刻读一次当前角色，
+/// 本文件的 60 秒定时器**不参与前后台判定**：它只在"首次出现"那一刻读一次当前角色，
 /// 用于决定"这个新进程进来时该不该带效率模式"，之后就再也不看它了（见约束 A）。
 /// </para>
 /// </summary>
 public sealed partial class EngineHost : IDisposable
 {
     /// <summary>
-    /// 兜底定时器的周期（秒）。与自动清理同一档：既能把"开机后陆续启动的程序"在一分钟内
-    /// 都覆盖到，又不至于让一次全机枚举变得频繁（枚举一次约几十毫秒）。
+    /// 兜底定时器的周期（秒）。T31 起 30 → 60：首见覆盖是"开机后陆续启动"的场景，60 秒粒度
+    /// 完全够用；一次全机枚举约几十毫秒，减半频率等于省一半枚举开销。
     /// </summary>
-    private const int CpuRuleTimerSeconds = 30;
+    private const int CpuRuleTimerSeconds = 60;
 
     private readonly CpuRuleConfigStore _cpuRuleStore = new();
 
@@ -173,7 +173,7 @@ public sealed partial class EngineHost : IDisposable
 
     /// <summary>
     /// Start 全量落地之后，把"已经为本规则设过"的进程实例登记下来，
-    /// 免得 30 秒兜底对同一批进程再读一遍（读回相同 → Unchanged → 不写，无害，但没必要）。
+    /// 免得 60 秒兜底对同一批进程再读一遍（读回相同 → Unchanged → 不写，无害，但没必要）。
     /// </summary>
     private void MarkCpuRulesApplied(IReadOnlyList<PolicyDecision> decisions)
     {
@@ -194,7 +194,7 @@ public sealed partial class EngineHost : IDisposable
     ///
     /// <para>
     /// **只做这一次**（约束 A）。用一个 <see cref="Interlocked"/> 单飞标记保证一轮没跑完时
-    /// 下一拍直接让路（枚举 + 落地可能超过 30 秒，尤其在机器繁忙时）。
+    /// 下一拍直接让路（枚举 + 落地可能超过 60 秒，尤其在机器繁忙时）。
     /// </para>
     /// </summary>
     private void TryApplyCpuRulesFirstSight()

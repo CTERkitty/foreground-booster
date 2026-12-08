@@ -179,6 +179,25 @@ public sealed class MainViewModel : ObservableObject
         Settings.WhitelistChanged += OnWhitelistChanged;
     }
 
+    /// <summary>
+    /// T31：主窗口可见性变化时调整 UI 主时钟节拍（由 <c>MainWindow.StateChanged</c> 调用）。
+    /// true = 窗口最小化/隐藏到托盘，降到 5 秒一拍；false = 还原，恢复 1 秒。
+    /// <para>
+    /// **定时器本身不停**：<c>ResumeIfExpired</c> 与启动冷却倒计时的语义都依赖周期性 tick，
+    /// 停掉会改变行为；降频已经把不可见期的唤醒省掉 80%。必须在 UI 线程调用。
+    /// </para>
+    /// </summary>
+    public void SetUiTickSlow(bool slow)
+    {
+        var target = TimeSpan.FromSeconds(slow ? 5 : 1);
+        if (_uiTimer.Interval == target)
+        {
+            return;
+        }
+
+        _uiTimer.Interval = target;
+    }
+
     public MemoryPanelViewModel Memory { get; }
 
     public CpuPanelViewModel Cpu { get; }

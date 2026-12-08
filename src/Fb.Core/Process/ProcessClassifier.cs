@@ -80,6 +80,13 @@ public static class ProcessClassifier
     };
 
     /// <summary>PLAN 3.4 layer 3 — coexistence tools that already run their own policy.</summary>
+    /// <remarks>
+    /// T31 起新增两组（用户 2026-12-09 要求）：远程控制 / 串流类与游戏加速器类——
+    /// 它们都是对延迟极敏感的实时工具，被压制/剪工作集会直接破坏体验；
+    /// 进程名一律小写、不带 .exe（与既有条目同格式）。**宁可少加不可错加**：
+    /// 误加会让一个正常软件永远失去优化资格，所以只有进程名有把握的才进清单
+    /// （如 "thunder" 是迅雷而不是雷神加速器，雷神实际进程名是 leigod 系，故不收 thunder）。
+    /// </remarks>
     public static readonly IReadOnlySet<string> Layer3Coexistence = new HashSet<string>(StringComparer.Ordinal)
     {
         // Process Lasso: double-writing process rules makes both tools look broken.
@@ -90,6 +97,25 @@ public static class ProcessClassifier
         "wallpaper64",
         // Everything: indexing is throughput sensitive.
         "everything",
+
+        // ---- 远程控制 / 远程协助 / 串流（T31）----
+        "todesk",              // ToDesk 主程序
+        "todesk_service",      // ToDesk 服务
+        "sunloginclient",      // 向日葵远程
+        "anydesk",
+        "teamviewer",
+        "teamviewer_service",
+        "rustdesk",
+        "parsec",              // Parsec 串流
+        "moonlight",           // Moonlight 串流客户端
+        "sunshine",            // Sunshine 串流服务端
+
+        // ---- 游戏加速器（T31）----
+        "uu",                  // 网易 UU 加速器主程序
+        "uupro",               // UU Pro
+        "leigod",              // 迅游 / 雷神加速器主程序（LeiGod 品牌）
+        "leigod_service",
+        "qiyou",               // 奇游加速器
     };
 
     /// <summary>

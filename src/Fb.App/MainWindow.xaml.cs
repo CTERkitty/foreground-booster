@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Fb.App.Controls;
 using Fb.App.Services;
+using Fb.App.ViewModels;
 
 namespace Fb.App;
 
@@ -69,6 +70,9 @@ public partial class MainWindow : Window
             // 半径变了但尺寸往往没变（不会触发 SizeChanged），这里必须重算，
             // 否则最大化后仍按 20 的旧几何裁剪、还原后又剩下不裁的直角。
             UpdateShellClip();
+            // T31：UI 主时钟可见性门控——最小化（含进托盘）后状态/内存数字不需要秒级刷新，
+            // 降到 5 秒一拍；还原即恢复 1 秒。定时器本身不停（ResumeIfExpired 依赖周期 tick）。
+            (DataContext as MainViewModel)?.SetUiTickSlow(WindowState == WindowState.Minimized);
         };
     }
 

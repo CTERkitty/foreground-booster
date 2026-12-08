@@ -172,8 +172,9 @@ public sealed partial class EngineHost : IDisposable
 
             tracker = new ForegroundTracker(new ForegroundTrackerOptions
             {
-                // 500ms 轮询 + WinEventHook 已经是 Core 默认；这里放到 700ms，
-                // 让空闲 CPU 更宽裕（UI 硬指标 < 2%）。
+                // T31：本值现在是「hook 降级时的兜底轮询间隔」（700ms——降级时它是唯一感知路径，
+                // 必须跟手）；hook 注册成功时 ForegroundTracker 内部放宽到 ≥3s（事件走 _wake 即时
+                // 唤醒，轮询只是漏事件保险）。
                 PollIntervalMs = 700,
             });
             tracker.Changed += OnForegroundChanged;

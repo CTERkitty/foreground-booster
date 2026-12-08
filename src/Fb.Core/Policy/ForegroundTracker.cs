@@ -7,11 +7,19 @@ namespace Fb.Core;
 /// <summary>前台跟踪选项。默认值与 PLAN §3.5 对齐（去抖 250 ms、最小驻留 1.5 s、10 s flapping 窗口）。</summary>
 public sealed class ForegroundTrackerOptions
 {
-    /// <summary>WinEvent hook 不可用时的兜底轮询间隔（T3 任务书：500 ms）。</summary>
+    /// <summary>
+    /// WinEvent hook 不可用时的兜底轮询间隔（T3 任务书：500 ms）。
+    /// <para>T31 起 hook 注册成功后实际使用 <c>max(本值, 3000)</c>——hook 正常时兜底轮询只是漏事件
+    /// 的保险，3 秒足够；降级（纯轮询）时钳回 <c>min(本值, 700)</c>，因为那时它是唯一感知路径。</para>
+    /// </summary>
     public int PollIntervalMs { get; init; } = 500;
 
-    /// <summary>worker 线程的循环粒度：也是事件到"生效"的最大附加延迟。</summary>
-    public int PumpTickMs { get; init; } = 25;
+    /// <summary>
+    /// worker 线程空闲时的等待粒度。T31 起 hook 事件会通过 <c>_wake</c> 信号**立即唤醒** worker
+    /// （<see cref="OnWinEvent"/> 入队后 Set），本值只是"没有任何事件时的最长睡眠"，因此可以放大到
+    /// 1 秒——空闲唤醒从每秒 40 次降到 1 次，事件响应路径不受影响。
+    /// </summary>
+    public int PumpTickMs { get; init; } = 1000;
 
     /// <summary>是否尝试 SetWinEventHook；false 表示纯轮询模式（用于诊断）。</summary>
     public bool UseWinEventHook { get; init; } = true;
@@ -136,7 +144,16 @@ public sealed partial class ForegroundTracker : IDisposable
     private readonly ConcurrentQueue<IntPtr> _rawEvents = new();
     private readonly ManualResetEventSlim _stop = new(false);
     private readonly ManualResetEventSlim _hookReady = new(false);
+
+    /// <summary>
+    /// WinEvent 回调入队后的"立即唤醒"信号（T31）：worker 的等待不再是纯超时——事件一到就返回，
+    /// 消除「事件入队后还要等满一拍才被处理」的附加延迟。
+    /// </summary>
+    private readonly AutoResetEvent _wake = new(false);
     private readonly object _gate = new();
+
+    /// <summary>当前生效的兜底轮询间隔（worker 读 / pump 写，T31 起 hook 成功后动态提升）。</summary>
+    private long _pollIntervalMs;
 
     private Thread? _pumpThread;
     private Thread? _workerThread;
@@ -160,6 +177,7 @@ public sealed partial class ForegroundTracker : IDisposable
     {
         _options = options ?? new ForegroundTrackerOptions();
         _coalescer = new ForegroundCoalescer(_options.Coalescer);
+        _pollIntervalMs = _options.PollIntervalMs;
     }
 
     /// <summary>前台切换（已去抖）事件。</summary>
@@ -280,6 +298,7 @@ public sealed partial class ForegroundTracker : IDisposable
         Stop();
         _stop.Dispose();
         _hookReady.Dispose();
+        _wake.Dispose();
     }
 
     // ---------------------------------------------------------------- pump 线程
@@ -309,9 +328,15 @@ public sealed partial class ForegroundTracker : IDisposable
                 Flags);
 
             HookRegistered = _hookForeground != IntPtr.Zero;
-            if (!HookRegistered)
+            if (HookRegistered)
+            {
+                // T31：hook 正常时兜底轮询只是漏事件保险，放宽到 ≥3s（worker 每 tick 都会查一次 _pollIntervalMs）。
+                Volatile.Write(ref _pollIntervalMs, Math.Max(_options.PollIntervalMs, 3000));
+            }
+            else
             {
                 _lastError = $"SetWinEventHook(EVENT_SYSTEM_FOREGROUND) failed: win32={System.Runtime.InteropServices.Marshal.GetLastWin32Error()}; 降级为 {_options.PollIntervalMs} ms 轮询";
+                Volatile.Write(ref _pollIntervalMs, Math.Min(_options.PollIntervalMs, 700));
             }
         }
         catch (Exception ex)
@@ -347,6 +372,7 @@ public sealed partial class ForegroundTracker : IDisposable
         {
             // 消息泵坏掉绝不能带走整个进程：记下来、摘掉 hook，让 worker 的轮询成为唯一路径。
             HookRegistered = false;
+            Volatile.Write(ref _pollIntervalMs, Math.Min(_options.PollIntervalMs, 700));
             _lastError = $"message pump failed ({ex.GetType().Name}: {ex.Message}); 降级为 {_options.PollIntervalMs} ms 轮询";
         }
         finally
@@ -366,7 +392,7 @@ public sealed partial class ForegroundTracker : IDisposable
         }
     }
 
-    /// <summary>WinEvent 回调：只入队。任何解析都在 worker 上做，保证消息泵不被拖住。</summary>
+    /// <summary>WinEvent 回调：只入队 + 唤醒 worker（T31）。任何解析都在 worker 上做，保证消息泵不被拖住。</summary>
     private void OnWinEvent(
         IntPtr hWinEventHook,
         uint eventType,
@@ -383,6 +409,7 @@ public sealed partial class ForegroundTracker : IDisposable
         }
 
         _rawEvents.Enqueue(hwnd);
+        _wake.Set(); // T31：事件到达立即唤醒 worker，不再等满一拍
     }
 
     // -------------------------------------------------------------- worker 线程
@@ -390,6 +417,9 @@ public sealed partial class ForegroundTracker : IDisposable
     private void WorkerLoop()
     {
         _hookReady.Wait(3000);
+        // T31：等待改为「_stop / _wake / 超时」三者任一——hook 事件（_wake.Set）会立即唤醒，
+        // 空闲时仍按 PumpTickMs 睡眠。事件处理本身在每轮开头的 Step 里做。
+        var waitHandles = new WaitHandle[] { _stop.WaitHandle, _wake };
         while (!_stop.IsSet)
         {
             var now = Environment.TickCount64;
@@ -402,7 +432,7 @@ public sealed partial class ForegroundTracker : IDisposable
                 _lastError = $"{ex.GetType().Name}: {ex.Message}";
             }
 
-            _stop.Wait(_options.PumpTickMs);
+            WaitHandle.WaitAny(waitHandles, _options.PumpTickMs);
         }
     }
 
@@ -421,7 +451,8 @@ public sealed partial class ForegroundTracker : IDisposable
         }
 
         // 2) 兜底轮询：hook 失效或漏事件时也能拿到正确前台。
-        if (now - _lastPollMs >= _options.PollIntervalMs)
+        //    T31：间隔动态化——hook 成功 ≥3s（保险），降级 ≤700ms（唯一感知路径）。
+        if (now - _lastPollMs >= Volatile.Read(ref _pollIntervalMs))
         {
             _lastPollMs = now;
             Interlocked.Increment(ref _pollCount);
