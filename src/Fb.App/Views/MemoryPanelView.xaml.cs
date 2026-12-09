@@ -10,8 +10,11 @@ namespace Fb.App.Views;
 
 public partial class MemoryPanelView : UserControl
 {
-    /// <summary>液体胶囊的罐体宽度（与 XAML 里的 214 一致）——波浪画两倍宽，循环平移才有无缝感。</summary>
-    private const double TankWidth = 214.0;
+    /// <summary>
+    /// 液体胶囊的罐体宽度：**跟容器实际宽度走**（T38 起胶囊与上方三列数字平齐，不再是固定 214）。
+    /// 拿不到实际宽度时回落到 214，避免首帧几何退化。
+    /// </summary>
+    private double TankWidth => TankHost is { ActualWidth: > 16 } host ? host.ActualWidth : 214.0;
 
     /// <summary>波浪带高度与振幅（DIP）。</summary>
     private const double WaveHeight = 22.0;
@@ -66,20 +69,37 @@ public partial class MemoryPanelView : UserControl
             return;
         }
 
-        WaveFront.Data = BuildWaveGeometry(phase: 0);
-        WaveFrontShift.BeginAnimation(TranslateTransform.XProperty, Loop(-TankWidth, 2.2));
+        var width = TankWidth;
+        WaveFront.Data = BuildWaveGeometry(width, phase: 0);
+        WaveFrontShift.BeginAnimation(TranslateTransform.XProperty, Loop(-width, 2.2));
 
-        WaveBack.Data = BuildWaveGeometry(phase: Math.PI);
-        WaveBackShift.BeginAnimation(TranslateTransform.XProperty, Loop(0, 3.1, from: -TankWidth));
+        WaveBack.Data = BuildWaveGeometry(width, phase: Math.PI);
+        WaveBackShift.BeginAnimation(TranslateTransform.XProperty, Loop(0, 3.1, from: -width));
 
-        BuildBubbles();
+        BuildBubbles(width);
+    }
+
+    /// <summary>罐体尺寸变化（首次布局 / 窗口缩放）：重算裁剪圆角矩形并重建波浪与气泡。</summary>
+    private void OnTankSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width <= 16 || e.NewSize.Height <= 1)
+        {
+            return;
+        }
+
+        if (TankClip is not null)
+        {
+            TankClip.Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height);
+        }
+
+        BuildLiquid();
     }
 
     /// <summary>一条「填到底部」的正弦带：上边缘是正弦曲线，下边缘闭合到 WaveHeight。</summary>
-    private static Geometry BuildWaveGeometry(double phase)
+    private static Geometry BuildWaveGeometry(double tankWidth, double phase)
     {
-        var width = TankWidth * 2;
-        const double wavelength = TankWidth / 2.0; // 罐体宽里放两个波峰
+        var width = tankWidth * 2;
+        var wavelength = tankWidth / 2.0; // 罐体宽里放两个波峰
 
         var geometry = new StreamGeometry();
         using (var ctx = geometry.Open())
@@ -115,13 +135,15 @@ public partial class MemoryPanelView : UserControl
         return animation;
     }
 
-    /// <summary>三颗缓慢上浮的气泡（模板 lp-bubs）。</summary>
-    private void BuildBubbles()
+    /// <summary>三颗缓慢上浮的气泡（模板 lp-bubs）。位置按罐体宽度的百分比算，缩放时不会跑偏。</summary>
+    private void BuildBubbles(double tankWidth)
     {
         if (BubbleLayer is null)
         {
             return;
         }
+
+        BubbleLayer.Children.Clear();
 
         var specs = new (double Left, double Size, double Delay, double Duration)[]
         {
@@ -143,7 +165,7 @@ public partial class MemoryPanelView : UserControl
 
             var translate = new TranslateTransform();
             bubble.RenderTransform = translate;
-            Canvas.SetLeft(bubble, TankWidth * left);
+            Canvas.SetLeft(bubble, tankWidth * left);
             Canvas.SetBottom(bubble, 4);
             BubbleLayer.Children.Add(bubble);
 
