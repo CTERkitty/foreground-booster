@@ -20,19 +20,35 @@
                             Content="{Binding ButtonLabel}"
                             ToolTip="点击切换：开启后压制/提升前台进程，关闭时恢复所有改动" />
 
-                    <!-- 档位分段：紧跟按钮下方，和按钮同宽 -->
-                    <Border Background="{DynamicResource CardAltBrush}" CornerRadius="28" Padding="4"
-                            MaxWidth="620" Margin="0,22,0,0" HorizontalAlignment="Stretch">
-                        <UniformGrid Columns="4" Height="48">
-                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="轻度"
-                                         IsChecked="{Binding IsTierLight, Mode=TwoWay}" />
-                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="标准"
-                                         IsChecked="{Binding IsTierStandard, Mode=TwoWay}" />
-                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="重任务"
-                                         IsChecked="{Binding IsTierHeavy, Mode=TwoWay}" />
-                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="自定义" IsEnabled="False"
-                                         ToolTip="Core 的策略档案构造是私有的，只有三档；没有自定义入口就不摆假开关。" />
-                        </UniformGrid>
+                    <!-- 档位分段：紧跟按钮下方，和按钮同宽。
+                         T35：改造成设计模板里的「胶囊 + 共享滑块」——滑块是一块独立 Border，
+                         由代码按选中索引做弹性位移（复刻 cubic-bezier(.34,1.3,.5,1) 的手感）。
+                         T35：同时取消「自定义」档（长期禁用、无实际功能，属无用状态）。 -->
+                    <Border x:Name="TierBar" Background="{DynamicResource CardAltBrush}" CornerRadius="28" Padding="4"
+                            BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                            MaxWidth="620" Margin="0,22,0,0" HorizontalAlignment="Stretch"
+                            SizeChanged="OnTierBarSizeChanged" Loaded="OnTierBarLoaded">
+                        <Grid>
+                            <!-- 共享滑块：绝对定位在左侧，X 由 TranslateTransform 弹性驱动 -->
+                            <Border x:Name="TierPill" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                    CornerRadius="24" Background="{DynamicResource AccentBrush}"
+                                    IsHitTestVisible="False">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="TierPillShift" X="0" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <UniformGrid Columns="3" Height="48">
+                                <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="轻度"
+                                             Tag="0" Checked="OnTierChecked"
+                                             IsChecked="{Binding IsTierLight, Mode=TwoWay}" />
+                                <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="标准"
+                                             Tag="1" Checked="OnTierChecked"
+                                             IsChecked="{Binding IsTierStandard, Mode=TwoWay}" />
+                                <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Tier" Content="重任务"
+                                             Tag="2" Checked="OnTierChecked"
+                                             IsChecked="{Binding IsTierHeavy, Mode=TwoWay}" />
+                            </UniformGrid>
+                        </Grid>
                     </Border>
 
                     <!-- 只在「改了档位但还没关闭并恢复」时出现；平时不占位 -->

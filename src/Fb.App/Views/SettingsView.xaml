@@ -141,22 +141,36 @@
                     <TextBlock Text="外观" Style="{StaticResource SectionTitle}" />
                     <TextBlock Text="{Binding ThemeHint}" Style="{StaticResource DimText}" Margin="0,-10,0,12" />
 
-                    <!-- 三档分段：复用主控制页档位那套 SegmentRadio，不引入新的控件风格。
+                    <!-- 三档分段：复用主控制页档位那套 SegmentRadio + 共享滑块（T35）。
                          IsChecked 绑到三个互斥的 bool 计算属性（底层是一个 ThemeMode 枚举），
-                         不会出现"两个同时选中"的非法状态。 -->
-                    <Border Background="{DynamicResource CardAltBrush}" CornerRadius="28" Padding="4"
-                            Width="430" HorizontalAlignment="Left">
-                        <UniformGrid Columns="3" Height="48">
-                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Theme" Content="跟随系统"
-                                         IsChecked="{Binding IsThemeSystem, Mode=TwoWay}"
-                                         ToolTip="读 Windows「应用」浅色/深色开关，系统切换时立刻跟随" />
-                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Theme" Content="固定深色"
-                                         IsChecked="{Binding IsThemeDark, Mode=TwoWay}"
-                                         ToolTip="始终使用深色 Sonoma 风，忽略系统设置" />
-                            <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Theme" Content="固定浅色"
-                                         IsChecked="{Binding IsThemeLight, Mode=TwoWay}"
-                                         ToolTip="始终使用浅色，忽略系统设置" />
-                        </UniformGrid>
+                         不会出现"两个同时选中"的非法状态。滑块位移由 SegmentPill 统一驱动。 -->
+                    <Border x:Name="ThemeBar" Background="{DynamicResource CardAltBrush}" CornerRadius="28" Padding="4"
+                            BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                            Width="430" HorizontalAlignment="Left"
+                            SizeChanged="OnThemeBarSizeChanged" Loaded="OnThemeBarLoaded">
+                        <Grid>
+                            <Border x:Name="ThemePill" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                    CornerRadius="24" Background="{DynamicResource AccentBrush}"
+                                    IsHitTestVisible="False">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="ThemePillShift" X="0" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <UniformGrid Columns="3" Height="48">
+                                <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Theme" Content="跟随系统"
+                                             Tag="0" Checked="OnThemeChecked"
+                                             IsChecked="{Binding IsThemeSystem, Mode=TwoWay}"
+                                             ToolTip="读 Windows「应用」浅色/深色开关，系统切换时立刻跟随" />
+                                <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Theme" Content="固定深色"
+                                             Tag="1" Checked="OnThemeChecked"
+                                             IsChecked="{Binding IsThemeDark, Mode=TwoWay}"
+                                             ToolTip="始终使用深色 Sonoma 风，忽略系统设置" />
+                                <RadioButton Style="{StaticResource SegmentRadio}" GroupName="Theme" Content="固定浅色"
+                                             Tag="2" Checked="OnThemeChecked"
+                                             IsChecked="{Binding IsThemeLight, Mode=TwoWay}"
+                                             ToolTip="始终使用浅色，忽略系统设置" />
+                            </UniformGrid>
+                        </Grid>
                     </Border>
 
                     <TextBlock Text="{Binding ThemeStatus}" Style="{StaticResource DimText}" Margin="0,10,0,0"
