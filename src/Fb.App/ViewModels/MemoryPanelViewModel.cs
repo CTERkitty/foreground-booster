@@ -36,7 +36,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
     private bool _cleaning;
     private string _cleanButtonText = "立即清理";
     private bool _cleanJustFinished;
-    private string _resultHeadline = "还没有清理记录，点一下按钮立即清理。";
+    private string _resultHeadline = "还没有清理记录";
     private string _resultDetail = string.Empty;
     private string _skipCountsText = string.Empty;
     private string _cooldownText = string.Empty;
@@ -552,8 +552,9 @@ public sealed class MemoryPanelViewModel : ObservableObject
         //
         // 保守档下两个字段恒等（那一档没有任何全局动作），所以自动路径的数字一个字都没变。
         var releasedMb = result.TotalReleasedBytes / (1024.0 * 1024.0);
-        ResultHeadline = "已回收工作集：" + releasedMb.ToString("0.0") + " MB"
-                         + (result.TotalReleasedBytes == 0 ? "（这次没有可回收的）" : string.Empty);
+        // T38：文案刻意短 —— 左栏只有约 260px 宽，长句会被挤成两行（用户反馈过）。
+        ResultHeadline = "已释放 " + releasedMb.ToString("0") + " MB"
+                         + (result.TotalReleasedBytes == 0 ? "（无可回收）" : string.Empty);
 
         var releasedBreakdown = DescribeReleasedBreakdown(result);
 
