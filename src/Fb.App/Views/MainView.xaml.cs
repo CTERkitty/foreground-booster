@@ -26,4 +26,12 @@ public partial class MainView : UserControl
 
     private void OnTierChecked(object sender, RoutedEventArgs e)
         => SegmentPill.Update(TierBar, TierPill, TierPillShift, TierSegmentCount, animate: true);
+
+    // T35：浅灰悬停胶囊跟随指针（无动画，直接跟手；离开即隐藏）。
+    private void OnTierBarMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+        => SegmentPill.UpdateHover(TierBar, TierHoverPill, TierHoverShift, TierSegmentCount,
+                                   e.GetPosition(TierBar).X, visible: true);
+
+    private void OnTierBarMouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+        => SegmentPill.UpdateHover(TierBar, TierHoverPill, TierHoverShift, TierSegmentCount, 0, visible: false);
 }

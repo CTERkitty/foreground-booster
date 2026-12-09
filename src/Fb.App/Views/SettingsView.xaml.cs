@@ -26,4 +26,12 @@ public partial class SettingsView : UserControl
 
     private void OnThemeChecked(object sender, RoutedEventArgs e)
         => SegmentPill.Update(ThemeBar, ThemePill, ThemePillShift, ThemeSegmentCount, animate: true);
+
+    // T35：浅灰悬停胶囊跟随指针（与主控页档位同一套行为）。
+    private void OnThemeBarMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+        => SegmentPill.UpdateHover(ThemeBar, ThemeHoverPill, ThemeHoverShift, ThemeSegmentCount,
+                                   e.GetPosition(ThemeBar).X, visible: true);
+
+    private void OnThemeBarMouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+        => SegmentPill.UpdateHover(ThemeBar, ThemeHoverPill, ThemeHoverShift, ThemeSegmentCount, 0, visible: false);
 }

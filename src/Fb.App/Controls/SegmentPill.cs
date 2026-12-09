@@ -72,6 +72,48 @@ public static class SegmentPill
         shift.BeginAnimation(TranslateXProperty, animation);
     }
 
+    /// <summary>
+    /// 鼠标悬停时把浅灰胶囊挪到指针对应的那一段（T35）。
+    /// <para>
+    /// 这一层放在**蓝色滑块之下**、段之上：悬停未选中段时你能同时看到浅灰（悬停）和蓝色（选中），
+    /// 悬停选中段时蓝色把它盖住——符合"悬停反馈是背景态、选中态更重"的层级。
+    /// 所以不能沿用段模板自带的 hover 背景（那会盖在滑块上面）。
+    /// </para>
+    /// </summary>
+    public static void UpdateHover(Border? bar, Border? hoverPill, TranslateTransform? shift, int segmentCount, double mouseX, bool visible)
+    {
+        if (bar is null || hoverPill is null || shift is null || segmentCount <= 0)
+        {
+            return;
+        }
+
+        if (!visible)
+        {
+            hoverPill.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var inner = bar.ActualWidth - bar.Padding.Left - bar.Padding.Right;
+        if (inner <= 0 || double.IsNaN(inner))
+        {
+            return;
+        }
+
+        var segWidth = inner / segmentCount;
+        var relative = mouseX - bar.Padding.Left;
+        if (relative < 0 || relative > inner)
+        {
+            hoverPill.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var index = Math.Clamp((int)Math.Floor(relative / segWidth), 0, segmentCount - 1);
+        hoverPill.Width = segWidth;
+        hoverPill.Visibility = Visibility.Visible;
+        shift.BeginAnimation(TranslateXProperty, null);
+        shift.X = segWidth * index;
+    }
+
     /// <summary>在容器里的等分网格中找出当前选中的段索引；一个都没选中时回落到 0。</summary>
     public static int SelectedIndex(Border? bar, int segmentCount)
     {

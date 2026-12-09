@@ -147,8 +147,17 @@
                     <Border x:Name="ThemeBar" Background="{DynamicResource CardAltBrush}" CornerRadius="28" Padding="4"
                             BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
                             Width="430" HorizontalAlignment="Left"
-                            SizeChanged="OnThemeBarSizeChanged" Loaded="OnThemeBarLoaded">
+                            SizeChanged="OnThemeBarSizeChanged" Loaded="OnThemeBarLoaded"
+                            MouseMove="OnThemeBarMouseMove" MouseLeave="OnThemeBarMouseLeave">
                         <Grid>
+                            <!-- 图层从下到上：浅灰悬停胶囊 → 蓝色选中滑块 → 段文字（与主控页档位同构） -->
+                            <Border x:Name="ThemeHoverPill" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                    CornerRadius="24" Background="{DynamicResource SegmentHoverBrush}"
+                                    IsHitTestVisible="False" Visibility="Collapsed">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="ThemeHoverShift" X="0" />
+                                </Border.RenderTransform>
+                            </Border>
                             <Border x:Name="ThemePill" HorizontalAlignment="Left" VerticalAlignment="Stretch"
                                     CornerRadius="24" Background="{DynamicResource AccentBrush}"
                                     IsHitTestVisible="False">

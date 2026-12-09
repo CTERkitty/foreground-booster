@@ -27,9 +27,18 @@
                     <Border x:Name="TierBar" Background="{DynamicResource CardAltBrush}" CornerRadius="28" Padding="4"
                             BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
                             MaxWidth="620" Margin="0,22,0,0" HorizontalAlignment="Stretch"
-                            SizeChanged="OnTierBarSizeChanged" Loaded="OnTierBarLoaded">
+                            SizeChanged="OnTierBarSizeChanged" Loaded="OnTierBarLoaded"
+                            MouseMove="OnTierBarMouseMove" MouseLeave="OnTierBarMouseLeave">
                         <Grid>
-                            <!-- 共享滑块：绝对定位在左侧，X 由 TranslateTransform 弹性驱动 -->
+                            <!-- 图层从下到上：① 浅灰悬停胶囊（跟随指针所在段）② 蓝色选中滑块 ③ 各段文字。
+                                 悬停层必须在蓝色之下：悬停未选中段时两者并列可见，悬停选中段时蓝色盖住浅灰。 -->
+                            <Border x:Name="TierHoverPill" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                    CornerRadius="24" Background="{DynamicResource SegmentHoverBrush}"
+                                    IsHitTestVisible="False" Visibility="Collapsed">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="TierHoverShift" X="0" />
+                                </Border.RenderTransform>
+                            </Border>
                             <Border x:Name="TierPill" HorizontalAlignment="Left" VerticalAlignment="Stretch"
                                     CornerRadius="24" Background="{DynamicResource AccentBrush}"
                                     IsHitTestVisible="False">
