@@ -453,12 +453,7 @@
                                                   Opacity="0" IsHitTestVisible="False"
                                                   TrackBrush="{DynamicResource ControlBorderBrush}"
                                                   ProgressBrush="{DynamicResource AccentBrush}" />
-                                <!-- 环中心的箭头（上下轻落呼吸） -->
-                                <Path x:Name="LoadArrow" Stretch="Uniform" Width="20" Height="20" Opacity="0"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                      Data="M10,2 L10,14 M4,9 L10,15 L16,9" />
+                                <!-- 环中心的箭头已按用户要求去掉：加载时只留进度环与数字 -->
                                 <!-- 对勾（一笔画） -->
                                 <Path x:Name="CheckMark" Stretch="Uniform" Width="22" Height="22" Opacity="0"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -487,7 +482,6 @@
                                 <!-- 清理中：收成圆 + 环走满 -->
                                 <DataTrigger Binding="{Binding IsCleaning}" Value="True">
                                     <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="LoadArrow" Property="Opacity" Value="1" />
                                     <Setter TargetName="Ring" Property="Opacity" Value="1" />
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
@@ -508,11 +502,11 @@
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
                                 </DataTrigger>
-                                <!-- 完成：圆体转成功色 + 对勾一笔画 + 箭头下沉淡出 -->
+                                <!-- 完成：圆体转成功色 + 对勾一笔画（文字继续保持隐藏——它此时仍在圆态） -->
                                 <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
+                                    <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
                                     <Setter TargetName="OkFill" Property="Opacity" Value="1" />
                                     <Setter TargetName="Ring" Property="Opacity" Value="0" />
-                                    <Setter TargetName="LoadArrow" Property="Opacity" Value="0" />
                                     <Setter TargetName="CheckMark" Property="Opacity" Value="1" />
                                     <Setter TargetName="CheckMark" Property="StrokeDashOffset" Value="0" />
                                     <DataTrigger.EnterActions>
@@ -523,6 +517,24 @@
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
+                                    <!-- 成功态结束（VM 1.2 秒后复位）：弹簧舒展回胶囊。
+                                         没有这段的话宽度会停在 58，文字一恢复就出现"圆里塞着四个字"的怪相。 -->
+                                    <DataTrigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="144" Duration="0:0:0.58">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="52" Duration="0:0:0.58">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.ExitActions>
                                 </DataTrigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Opacity" Value="0.55" />

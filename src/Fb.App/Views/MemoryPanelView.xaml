@@ -30,10 +30,11 @@
                                 Style="{StaticResource DownloadRingButton}"
                                 Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
 
+                        <!-- T38：只保留一句人话的结果（"已回收工作集：xxx MB"）。
+                             原来那一整块技术细节（候选/修剪/跳过数、耗时、口径、工作集/待命页解释）
+                             用户看不懂也不需要，已按要求移除（数据仍进日志与历史记录）。 -->
                         <TextBlock Text="{Binding ResultHeadline}" FontSize="15" FontWeight="SemiBold"
                                    TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
-                        <TextBlock Text="{Binding ResultDetail}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                   TextAlignment="Center" Style="{StaticResource DimText}" />
 
                         <!-- T13 频繁手动清理提醒：文案为空时整块 Collapsed（不占版面、不常驻）。 -->
                         <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
