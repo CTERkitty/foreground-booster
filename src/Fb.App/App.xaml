@@ -448,9 +448,11 @@
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <ContentPresenter VerticalAlignment="Center" />
                                 </StackPanel>
-                                <!-- 进度环（收缩成圆后出现；T38：加 0.84→1 的入场放大，避免"大弧先横穿"） -->
-                                <controls:RingArc x:Name="Ring" Width="76" Height="76" Progress="0" Thickness="3"
+                                <!-- 进度环（收缩成圆后出现）：T38 显式居中 + 尺寸收到 66（比按钮圆 58 略大一圈）。
+                                     原来写 76 且没写对齐，在小容器里容易被布局当作可拉伸项而偏离圆心。 -->
+                                <controls:RingArc x:Name="Ring" Width="66" Height="66" Progress="0" Thickness="3"
                                                   Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   TrackBrush="{DynamicResource ControlBorderBrush}"
                                                   ProgressBrush="{DynamicResource AccentBrush}">
                                     <controls:RingArc.RenderTransform>
