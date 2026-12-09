@@ -36,6 +36,9 @@ public sealed class MemoryPanelViewModel : ObservableObject
     private bool _cleaning;
     private string _cleanButtonText = "立即清理";
     private bool _cleanJustFinished;
+
+    /// <summary>清理过程中按钮动画的最短展示时长（毫秒）：收缩 0.58s + 进度环 0.82s，留一点余量。</summary>
+    private const int MinButtonAnimMs = 1500;
     private string _resultHeadline = "还没有清理记录";
     private string _resultDetail = string.Empty;
     private string _skipCountsText = string.Empty;
@@ -456,6 +459,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
         }
 
         _cleaning = true;
+        var buttonWatch = System.Diagnostics.Stopwatch.StartNew();
         CleanButtonText = "正在清理…";
         OnPropertyChanged(nameof(IsCleaning));
             OnPropertyChanged(nameof(CleanStatusText));
@@ -478,6 +482,15 @@ public sealed class MemoryPanelViewModel : ObservableObject
         }
         finally
         {
+            // T38：给按钮动画一个最短展示窗口。清理很快时（内存已经干净，几十毫秒就结束）
+            // IsCleaning 会立刻变回 false → DataTrigger 一退出，它的 Storyboard 就被移除 →
+            // 收缩与进度环根本来不及播。用户看到的"点了不收缩、不走环"就是这么来的。
+            var remainingMs = MinButtonAnimMs - buttonWatch.ElapsedMilliseconds;
+            if (remainingMs > 0)
+            {
+                await Task.Delay((int)remainingMs);
+            }
+
             _cleaning = false;
             CleanButtonText = "立即清理";
             OnPropertyChanged(nameof(IsCleaning));

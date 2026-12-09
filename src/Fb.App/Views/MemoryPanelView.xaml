@@ -163,10 +163,8 @@
 
                     <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,16,0,14" />
 
-                    <CheckBox Content="同时清理低优先级的待命页（仅管理员）"
-                              IsChecked="{Binding PurgeLowPriorityStandby, Mode=TwoWay}"
-                              IsEnabled="{Binding IsAdmin}" />
-                    <TextBlock Text="{Binding PurgeHint}" Style="{StaticResource DimText}" />
+                    <!-- T38：低优先级待命页清理已改为**固定启用**（用户要求去掉这个开关），
+                         所以这里不再有勾选框，只留一行状态说明。 -->
                     <TextBlock Text="{Binding AdminHint}" Style="{StaticResource DimText}" />
                 </StackPanel>
             </Border>

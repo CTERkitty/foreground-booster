@@ -162,7 +162,9 @@ public sealed class UiSettingsStore
                 ThresholdPercent = ReadInt(ui, "thresholdPercent", MemoryCleanOptions.DefaultThresholdPercent),
                 IntervalEnabled = ReadBool(ui, "intervalEnabled", fallback: true),
                 IntervalMinutes = ReadInt(ui, "intervalMinutes", MemoryCleanOptions.DefaultIntervalMinutes),
-                PurgeLowPriorityStandby = ReadBool(ui, "purgeLowPriorityStandby", fallback: true),
+                // T38：固定启用（用户要求"去掉这个选项、默认启用"）——不再回读旧配置，
+                // 所以以前把它关掉的机器这次也会一并启用；写入侧仍会写这个键（兼容旧版本读回）。
+                PurgeLowPriorityStandby = true,
                 LogLevel = ReadString(ui, "logLevel", nameof(Fb.Core.LogLevel.Info)),
                 EngineEnabled = ReadBool(ui, "engineEnabled"),
                 EngineTier = ReadString(ui, "engineTier", "Standard"),
