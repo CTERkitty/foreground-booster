@@ -16,25 +16,24 @@
             <Border Style="{StaticResource Card}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
+                        <!-- T38：3:7 —— 手动清理占 3，系统内存占 7（用户要求） -->
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="7*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- ── 左：手动清理 ── -->
-                    <StackPanel Grid.Column="0" Margin="0,0,28,0">
+                    <!-- ── 左：手动清理（T38 精简：只留标题 + 按钮 + 结果主句 + 频繁清理提醒） ── -->
+                    <StackPanel Grid.Column="0" Margin="0,0,32,0">
                         <TextBlock Text="手动清理" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="手动清理不受「您正在使用电脑」限制：点了就动手。自动清理仍然只在空闲时动手。"
-                                   Style="{StaticResource DimText}" Margin="0,-10,0,14" />
 
-                        <!-- 进度下载按钮：胶囊 → 收圆走满进度环 → 对勾 → 舒展回胶囊 -->
-                        <Button x:Name="CleanButton" HorizontalAlignment="Left"
+                        <!-- 进度下载按钮：胶囊 → 收圆走满进度环 → 对勾 → 舒展回胶囊（图标只剩文字，箭头已按用户要求去掉） -->
+                        <Button x:Name="CleanButton" HorizontalAlignment="Left" Margin="0,-6,0,0"
                                 Style="{StaticResource DownloadRingButton}"
                                 Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
 
-                        <TextBlock Text="{Binding ResultHeadline}" FontSize="16" FontWeight="SemiBold"
-                                   TextWrapping="Wrap" Margin="0,18,0,0" />
-                        <TextBlock Text="{Binding ResultDetail}" Margin="0,8,0,0" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding SkipCountsText}" Style="{StaticResource DimText}" />
+                        <TextBlock Text="{Binding ResultHeadline}" FontSize="15" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" Margin="0,16,0,0" />
+                        <TextBlock Text="{Binding ResultDetail}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   Style="{StaticResource DimText}" />
 
                         <!-- T13 频繁手动清理提醒：文案为空时整块 Collapsed（不占版面、不常驻）。 -->
                         <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"

@@ -443,13 +443,9 @@
                                         BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" />
                                 <!-- 成功态底色（满圈后淡入） -->
                                 <Border x:Name="OkFill" CornerRadius="26" Background="{DynamicResource SuccessBrush}" Opacity="0" />
-                                <!-- 待发内容：下载箭头 + 文字 -->
+                                <!-- 待发内容：只有文字（T38 按用户要求去掉下载箭头图标） -->
                                 <StackPanel x:Name="IdleRow" Orientation="Horizontal"
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Path x:Name="IdleArrow" Stretch="Uniform" Width="20" Height="20" Margin="0,0,8,0"
-                                          Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                          Data="M10,2 L10,14 M4,9 L10,15 L16,9 M2,18 L18,18" />
                                     <ContentPresenter VerticalAlignment="Center" />
                                 </StackPanel>
                                 <!-- 进度环（收缩成圆后出现） -->
