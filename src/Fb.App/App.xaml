@@ -442,7 +442,14 @@
                                 <Border x:Name="Bd" CornerRadius="26" Background="{DynamicResource ChipBrush}"
                                         BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" />
                                 <!-- 成功态底色（满圈后淡入） -->
-                                <Border x:Name="OkFill" CornerRadius="26" Background="{DynamicResource SuccessBrush}" Opacity="0" />
+                                <!-- T38：收缩成圆时的底板用 Ellipse（天然是圆）。
+                                     ⚠ 不要试图动画 Border.CornerRadius：ObjectAnimationUsingKeyFrames 的
+                                     Value="29" 会被当成 double，运行期抛 AnimationException 直接崩进程。 -->
+                                <Ellipse x:Name="CircleFill" Opacity="0" Fill="{DynamicResource ChipBrush}"
+                                         Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1"
+                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                                <Ellipse x:Name="OkCircle" Opacity="0" Fill="{DynamicResource SuccessBrush}"
+                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                                 <!-- 待发内容：只有文字（T38 按用户要求去掉下载箭头图标） -->
                                 <StackPanel x:Name="IdleRow" Orientation="Horizontal"
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -497,6 +504,11 @@
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
+                                                <!-- 胶囊底 → 圆形底交叉淡入（Bd 是胶囊，CircleFill 是 Ellipse 圆形） -->
+                                                <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.26" />
+                                                <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.26" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.58">
                                                     <DoubleAnimation.EasingFunction>
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
@@ -508,16 +520,6 @@
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
                                                 <!-- 底板圆角同步到 29（= 58/2），否则 58 的方形配 26 圆角就是"圆角方形" -->
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bd"
-                                                                               Storyboard.TargetProperty="CornerRadius"
-                                                                               Duration="0:0:0.01">
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="29" />
-                                                </ObjectAnimationUsingKeyFrames>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OkFill"
-                                                                               Storyboard.TargetProperty="CornerRadius"
-                                                                               Duration="0:0:0.01">
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="29" />
-                                                </ObjectAnimationUsingKeyFrames>
                                                 <!-- 环等按钮基本收完再入场（0.42s），并从小放大 -->
                                                 <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
                                                                  From="0" To="1" Duration="0:0:0.26" BeginTime="0:0:0.42" />
@@ -540,20 +542,12 @@
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.3" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.2" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Height" To="58" Duration="0:0:0.2" />
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bd"
-                                                                               Storyboard.TargetProperty="CornerRadius"
-                                                                               Duration="0:0:0.01">
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="29" />
-                                                </ObjectAnimationUsingKeyFrames>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OkFill"
-                                                                               Storyboard.TargetProperty="CornerRadius"
-                                                                               Duration="0:0:0.01">
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="29" />
-                                                </ObjectAnimationUsingKeyFrames>
                                                 <!-- 成功色淡入 + 环退场 -->
-                                                <DoubleAnimation Storyboard.TargetName="OkFill" Storyboard.TargetProperty="Opacity"
+                                                <DoubleAnimation Storyboard.TargetName="OkCircle" Storyboard.TargetProperty="Opacity"
                                                                  To="1" Duration="0:0:0.3" />
                                                 <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
                                                                  To="0" Duration="0:0:0.3" />
@@ -574,6 +568,11 @@
                                     <DataTrigger.ExitActions>
                                         <BeginStoryboard>
                                             <Storyboard>
+                                                <!-- 复位：圆形底 / 成功圆淡出，胶囊底回来 -->
+                                                <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.3" BeginTime="0:0:0.25" />
+                                                <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.28" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Width" To="144" Duration="0:0:0.58">
                                                     <DoubleAnimation.EasingFunction>
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
@@ -584,17 +583,7 @@
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bd"
-                                                                               Storyboard.TargetProperty="CornerRadius"
-                                                                               Duration="0:0:0.01" BeginTime="0:0:0.5">
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="26" />
-                                                </ObjectAnimationUsingKeyFrames>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OkFill"
-                                                                               Storyboard.TargetProperty="CornerRadius"
-                                                                               Duration="0:0:0.01" BeginTime="0:0:0.5">
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="26" />
-                                                </ObjectAnimationUsingKeyFrames>
-                                                <DoubleAnimation Storyboard.TargetName="OkFill" Storyboard.TargetProperty="Opacity"
+                                                <DoubleAnimation Storyboard.TargetName="OkCircle" Storyboard.TargetProperty="Opacity"
                                                                  To="0" Duration="0:0:0.28" />
                                                 <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
                                                                  To="0" Duration="0:0:0.2" />
