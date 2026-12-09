@@ -488,12 +488,12 @@
                                     </Trigger.EnterActions>
                                 </Trigger>
                                 <!-- 清理中：收成圆 + 环走满。
-                                     CornerRadius 必须同步改成 29（= 58/2）—— 底板圆角固定 26 时，
-                                     58×58 的方形配 26 圆角就成了"方圆"，看着像环变成了方块。 -->
+                                     ⚠ 这里所有"状态会变"的属性都必须用**动画**改，不能用 Setter ——
+                                     模板里 Bd/OkFill 的 CornerRadius、OkFill/CheckMark 的 Opacity 都是
+                                     **内联本地值**，而 Setter 的优先级低于本地值，写了也不生效
+                                     （这正是"按钮收成圆后仍是圆角方形"的原因）。 -->
                                 <DataTrigger Binding="{Binding IsCleaning}" Value="True">
                                     <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="Bd" Property="CornerRadius" Value="29" />
-                                    <Setter TargetName="OkFill" Property="CornerRadius" Value="29" />
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
@@ -507,6 +507,17 @@
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
+                                                <!-- 底板圆角同步到 29（= 58/2），否则 58 的方形配 26 圆角就是"圆角方形" -->
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bd"
+                                                                               Storyboard.TargetProperty="CornerRadius"
+                                                                               Duration="0:0:0.01">
+                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="29" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OkFill"
+                                                                               Storyboard.TargetProperty="CornerRadius"
+                                                                               Duration="0:0:0.01">
+                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="29" />
+                                                </ObjectAnimationUsingKeyFrames>
                                                 <!-- 环等按钮基本收完再入场（0.42s），并从小放大 -->
                                                 <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
                                                                  From="0" To="1" Duration="0:0:0.26" BeginTime="0:0:0.42" />
@@ -522,31 +533,47 @@
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
                                 </DataTrigger>
-                                <!-- 完成：圆体转成功色 + 对勾一笔画（文字继续保持隐藏——它此时仍在圆态） -->
+                                <!-- 完成：圆体转成功色 + 对勾一笔画。
+                                     同样全部走动画（本地值优先级高于 Setter，见上面的说明）。 -->
                                 <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
                                     <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="Bd" Property="CornerRadius" Value="29" />
-                                    <Setter TargetName="OkFill" Property="CornerRadius" Value="29" />
-                                    <Setter TargetName="OkFill" Property="Opacity" Value="1" />
-                                    <Setter TargetName="Ring" Property="Opacity" Value="0" />
-                                    <Setter TargetName="CheckMark" Property="Opacity" Value="1" />
-                                    <Setter TargetName="CheckMark" Property="StrokeDashOffset" Value="0" />
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.2" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Height" To="58" Duration="0:0:0.2" />
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bd"
+                                                                               Storyboard.TargetProperty="CornerRadius"
+                                                                               Duration="0:0:0.01">
+                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="29" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OkFill"
+                                                                               Storyboard.TargetProperty="CornerRadius"
+                                                                               Duration="0:0:0.01">
+                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="29" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                                <!-- 成功色淡入 + 环退场 -->
+                                                <DoubleAnimation Storyboard.TargetName="OkFill" Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.3" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.3" />
+                                                <!-- 白勾一笔画：dashoffset 26 → 0 -->
+                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.14" />
+                                                <DoubleAnimation Storyboard.TargetName="CheckMark"
+                                                                 Storyboard.TargetProperty="StrokeDashOffset"
+                                                                 To="0" Duration="0:0:0.32" BeginTime="0:0:0.06">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <CubicEase EasingMode="EaseOut" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
-                                    <!-- 成功态结束（VM 1.2 秒后复位）：弹簧舒展回胶囊，并把进度环收掉。
-                                         没有这段的话宽度会停在 58，文字一恢复就出现"圆里塞着四个字"的怪相；
-                                         进度环的 Opacity 也要显式动画归零（动画的保持值优先于 Setter）。 -->
+                                    <!-- 成功态结束（VM 1.2 秒后复位）：弹簧舒展回胶囊 + 各层复位 -->
                                     <DataTrigger.ExitActions>
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.18" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Width" To="144" Duration="0:0:0.58">
                                                     <DoubleAnimation.EasingFunction>
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
@@ -557,6 +584,22 @@
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bd"
+                                                                               Storyboard.TargetProperty="CornerRadius"
+                                                                               Duration="0:0:0.01" BeginTime="0:0:0.5">
+                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="26" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OkFill"
+                                                                               Storyboard.TargetProperty="CornerRadius"
+                                                                               Duration="0:0:0.01" BeginTime="0:0:0.5">
+                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="26" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                                <DoubleAnimation Storyboard.TargetName="OkFill" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.28" />
+                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.2" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.18" />
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.ExitActions>
