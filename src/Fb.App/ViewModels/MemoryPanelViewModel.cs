@@ -497,11 +497,25 @@ public sealed class MemoryPanelViewModel : ObservableObject
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher is null)
         {
-            CleanJustFinished = false;
+            if (!_cleaning)
+            {
+                CleanJustFinished = false;
+            }
+
             return;
         }
 
-        await dispatcher.InvokeAsync(() => CleanJustFinished = false);
+        await dispatcher.InvokeAsync(() =>
+        {
+            // 又开始了新一轮清理：不复位。让状态直接停在"完成态 → 清理中"（2→1），
+            // 中间不经过待机态，按钮的弹回动画也就不会在半路把宽度拉回去（用户反馈的"第二次不播动画"）。
+            if (_cleaning)
+            {
+                return;
+            }
+
+            CleanJustFinished = false;
+        });
     }
 
     /// <summary>引擎事件回调（主 VM 已切到 UI 线程）。</summary>

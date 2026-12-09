@@ -398,8 +398,7 @@
                                                 <DoubleAnimation Storyboard.TargetName="KnobGray" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.22" />
                                             </Storyboard>
                                         </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                    <DataTrigger.ExitActions>
+                                    </DataTrigger.EnterActions>                                    <DataTrigger.ExitActions>
                                         <BeginStoryboard>
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="KnobShift" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.34">
@@ -411,6 +410,7 @@
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.ExitActions>
+                                    
                                 </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -564,15 +564,29 @@
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
-                                    <!-- 成功态结束（VM 1.2 秒后复位）：弹簧舒展回胶囊 + 各层复位 -->
-                                    <DataTrigger.ExitActions>
+                                </DataTrigger>
+<!-- T38：弹回胶囊的动作由"进入待机态（IsCleaning 与 CleanJustFinished 皆 false）"触发，
+                                     不用 ExitActions —— 否则完成态停留期内点第二次（2→1）会同时触发退出动作，
+                                     把宽度拉回胶囊，看起来就是"第二次点不播动画"。 -->
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsCleaning}" Value="False" />
+                                        <Condition Binding="{Binding CleanJustFinished}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <MultiDataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <!-- 复位：圆形底 / 成功圆淡出，胶囊底回来 -->
+                                                <!-- 各层复位：胶囊底回来、圆形底/成功圆/对勾淡出、尺寸弹回胶囊 -->
                                                 <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="Opacity"
                                                                  To="1" Duration="0:0:0.3" BeginTime="0:0:0.25" />
                                                 <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
                                                                  To="0" Duration="0:0:0.28" />
+                                                <DoubleAnimation Storyboard.TargetName="OkCircle" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.28" />
+                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.2" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.18" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Width" To="144" Duration="0:0:0.58">
                                                     <DoubleAnimation.EasingFunction>
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
@@ -583,14 +597,10 @@
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
-                                                <DoubleAnimation Storyboard.TargetName="OkCircle" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.28" />
-                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.2" />
                                             </Storyboard>
                                         </BeginStoryboard>
-                                    </DataTrigger.ExitActions>
-                                </DataTrigger>
+                                    </MultiDataTrigger.EnterActions>
+                                </MultiDataTrigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Opacity" Value="0.55" />
                                 </Trigger>
