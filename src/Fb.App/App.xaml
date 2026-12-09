@@ -418,6 +418,86 @@
                 </Setter>
             </Style>
 
+            <!-- 「纸飞机」清理按钮（T37，改写自设计模板 send-fly）：
+                 胶囊 + 蓝色渐变 + 前置纸飞机图标；按下压扁（scale .94/.91）。
+                 清理中的形态由外层切换到彗星环（见 MemoryPanelView），本样式只管待发态。 -->
+            <Style x:Key="SendFlyButton" TargetType="Button">
+                <Setter Property="Height" Value="52" />
+                <Setter Property="MinWidth" Value="146" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid>
+                                <Border x:Name="Bd" CornerRadius="26" Background="{DynamicResource AccentGradient}"
+                                        BorderBrush="{DynamicResource CapsuleAccentBorderBrush}" BorderThickness="1"
+                                        RenderTransformOrigin="0.5,0.5">
+                                    <Border.RenderTransform>
+                                        <TransformGroup>
+                                            <ScaleTransform />
+                                        </TransformGroup>
+                                    </Border.RenderTransform>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <!-- 纸飞机：一个朝右上方的三角箭头 -->
+                                        <Path Data="M1,9 L19,1 L11,19 L9,11 Z" Stretch="Uniform" Width="17" Height="17"
+                                              Fill="{DynamicResource OnAccentTextBrush}" Margin="0,0,8,0"
+                                              VerticalAlignment="Center" />
+                                        <ContentPresenter VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                </Trigger>
+                                <!-- 按下压扁：与胶囊按钮同一套属性路径动画写法（TransformGroup 子项不能直接 TargetName） -->
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Bd"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="0.94" Duration="0:0:0.1" />
+                                                <DoubleAnimation Storyboard.TargetName="Bd"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="0.91" Duration="0:0:0.1" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                    <Trigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Bd"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="1" Duration="0:0:0.42">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.5" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="Bd"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="1" Duration="0:0:0.42">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.5" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.ExitActions>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.55" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- 数据表格的状态筛选胶囊（T36，复刻设计模板 data-table 的 tb-chip）：
                  未选=透明底+细描边+次要色字；选中=蓝底白字。带数量由绑定的文本自带。 -->
             <Style x:Key="FilterChip" TargetType="RadioButton">

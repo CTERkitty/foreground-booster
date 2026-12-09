@@ -112,8 +112,24 @@ public sealed class MemoryPanelViewModel : ObservableObject
     public double LoadPercent
     {
         get => _loadPercent;
-        private set => SetProperty(ref _loadPercent, value);
+        private set
+        {
+            if (SetProperty(ref _loadPercent, value))
+            {
+                // T37：液体胶囊的水位高度跟着使用率走（见 LiquidFillHeight）。
+                OnPropertyChanged(nameof(LiquidFillHeight));
+            }
+        }
     }
+
+    /// <summary>液体胶囊的罐体内容高度（DIP）。与 MemoryPanelView 里那个胶囊一致。</summary>
+    private const double LiquidTankHeight = 86.0;
+
+    /// <summary>
+    /// 液体进度胶囊的水位高度（DIP，T37）。XAML 用它当水位 Rectangle 的 Height ——
+    /// WPF 没有"百分比高度"，直接给出像素值最省事（一个转换器都不用）。
+    /// </summary>
+    public double LiquidFillHeight => Math.Clamp(_loadPercent, 0, 100) / 100.0 * LiquidTankHeight;
 
     public string SampleNote
     {
@@ -373,6 +389,11 @@ public sealed class MemoryPanelViewModel : ObservableObject
         private set => SetProperty(ref _cleanButtonText, value);
     }
 
+    /// <summary>
+    /// 是否正在清理（T37）。供清理按钮切换形态：待发胶囊 → 收缩成圆 + 对勾 → 弹回胶囊。
+    /// </summary>
+    public bool IsCleaning => _cleaning;
+
     public string ResultHeadline
     {
         get => _resultHeadline;
@@ -413,6 +434,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
 
         _cleaning = true;
         CleanButtonText = "正在清理…";
+        OnPropertyChanged(nameof(IsCleaning));
         CleanNowCommand.RaiseCanExecuteChanged();
         try
         {
@@ -434,6 +456,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
         {
             _cleaning = false;
             CleanButtonText = "立即清理";
+            OnPropertyChanged(nameof(IsCleaning));
             CleanNowCommand.RaiseCanExecuteChanged();
             RefreshAutoState();
         }
