@@ -65,8 +65,10 @@
     <SolidColorBrush x:Key="FieldBrush" Color="#FFFFFF" />
 
     <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#2A6BDF" Offset="0" />
-        <GradientStop Color="#16499F" Offset="1" />
+        <!-- T35：浅色下提亮一档（原 #2A6BDF → #16499F）。用户反馈浅色主题里"蓝底 + 白字"
+             对比过强显得刺眼；把蓝提亮就缩小明度差，白字自然柔和下来，同时仍与浅灰背景分得开。 -->
+        <GradientStop Color="#4C8DFF" Offset="0" />
+        <GradientStop Color="#2F6BD8" Offset="1" />
     </LinearGradientBrush>
 
     <!-- ============================================================
@@ -109,6 +111,9 @@
     <SolidColorBrush x:Key="CapsuleAccentBorderBrush" Color="#3F80E0" />
     <!-- T34：主控胶囊切边流光（与 Dark.xaml 同名同数；浅底上用一个偏冷的深蓝，避免白光照不亮）。 -->
     <SolidColorBrush x:Key="CapsuleShimmerBrush" Color="#4A9BFF" />
+    <!-- T35：分段控件的「选中胶囊」底色。浅色下刻意不用 AccentBrush(#1B5FD9 深蓝)：
+         深蓝 + 白字对比过强（用户反馈），改用更亮的蓝让明度差变小。 -->
+    <SolidColorBrush x:Key="SegmentPillBrush" Color="#4C8DFF" />
 
     <!-- ============================================================
          T9 新增 16 个键，与 Dark.xaml 同名同数。分四组：

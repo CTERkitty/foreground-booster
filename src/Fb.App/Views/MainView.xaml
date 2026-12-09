@@ -40,7 +40,7 @@
                                 </Border.RenderTransform>
                             </Border>
                             <Border x:Name="TierPill" HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                                    CornerRadius="24" Background="{DynamicResource AccentBrush}"
+                                    CornerRadius="24" Background="{DynamicResource SegmentPillBrush}"
                                     IsHitTestVisible="False">
                                 <Border.RenderTransform>
                                     <TranslateTransform x:Name="TierPillShift" X="0" />

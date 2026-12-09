@@ -32,7 +32,19 @@ public static class SegmentPill
     /// <summary>滑块位移时长（模板 .te-pill 的 .5s）。</summary>
     public const int SlideMs = 500;
 
+    /// <summary>
+    /// 胶囊左右各留的内缩（DIP）。让「蓝色选中胶囊」与「浅灰悬停胶囊」之间、以及胶囊与容器
+    /// 边缘之间都留出可见间隙（用户 2026-12-09 要求"两个胶囊之间应该留有边距"）。
+    /// </summary>
+    private const double PillInset = 4.0;
+
     private static readonly DependencyProperty TranslateXProperty = TranslateTransform.XProperty;
+
+    /// <summary>可放置胶囊的内容宽度（已扣掉 Padding **与** 边框厚度——漏掉边框会让末段胶囊贴边）。</summary>
+    private static double InnerWidth(Border bar) =>
+        bar.ActualWidth
+        - bar.Padding.Left - bar.Padding.Right
+        - bar.BorderThickness.Left - bar.BorderThickness.Right;
 
     /// <summary>
     /// 按当前选中项重算滑块的位置与宽度。
@@ -45,17 +57,18 @@ public static class SegmentPill
             return;
         }
 
-        var inner = bar.ActualWidth - bar.Padding.Left - bar.Padding.Right;
+        var inner = InnerWidth(bar);
         if (inner <= 0 || double.IsNaN(inner) || double.IsInfinity(inner))
         {
             return;
         }
 
         var segWidth = inner / segmentCount;
-        pill.Width = segWidth;
+        var pillWidth = Math.Max(1.0, segWidth - (PillInset * 2));
+        pill.Width = pillWidth;
 
         var index = Math.Clamp(SelectedIndex(bar, segmentCount), 0, segmentCount - 1);
-        var targetX = segWidth * index;
+        var targetX = (segWidth * index) + PillInset;
 
         if (!animate)
         {
@@ -93,14 +106,14 @@ public static class SegmentPill
             return;
         }
 
-        var inner = bar.ActualWidth - bar.Padding.Left - bar.Padding.Right;
+        var inner = InnerWidth(bar);
         if (inner <= 0 || double.IsNaN(inner))
         {
             return;
         }
 
         var segWidth = inner / segmentCount;
-        var relative = mouseX - bar.Padding.Left;
+        var relative = mouseX - bar.Padding.Left - bar.BorderThickness.Left;
         if (relative < 0 || relative > inner)
         {
             hoverPill.Visibility = Visibility.Collapsed;
@@ -108,10 +121,10 @@ public static class SegmentPill
         }
 
         var index = Math.Clamp((int)Math.Floor(relative / segWidth), 0, segmentCount - 1);
-        hoverPill.Width = segWidth;
+        hoverPill.Width = Math.Max(1.0, segWidth - (PillInset * 2));
         hoverPill.Visibility = Visibility.Visible;
         shift.BeginAnimation(TranslateXProperty, null);
-        shift.X = segWidth * index;
+        shift.X = (segWidth * index) + PillInset;
     }
 
     /// <summary>在容器里的等分网格中找出当前选中的段索引；一个都没选中时回落到 0。</summary>

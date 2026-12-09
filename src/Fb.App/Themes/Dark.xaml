@@ -111,6 +111,8 @@
     <!-- T34：主控胶囊切边流光的颜色（CapsuleShimmer 只调 alpha，颜色由这里给）。深色下用高亮白蓝，
          在深底上够亮又不刺眼；浅色主题对应键取更冷的白。 -->
     <SolidColorBrush x:Key="CapsuleShimmerBrush" Color="#BFE2FF" />
+    <!-- T35：分段控件的「选中胶囊」底色（与 Light.xaml 同名同数）。深色下与 AccentBrush 同值。 -->
+    <SolidColorBrush x:Key="SegmentPillBrush" Color="#4C8DFF" />
 
     <!-- ============================================================
          以下 15 个键是 T9 新增：把原先散落在 App.xaml / C# 里的、按深底调的

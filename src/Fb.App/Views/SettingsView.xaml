@@ -159,7 +159,7 @@
                                 </Border.RenderTransform>
                             </Border>
                             <Border x:Name="ThemePill" HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                                    CornerRadius="24" Background="{DynamicResource AccentBrush}"
+                                    CornerRadius="24" Background="{DynamicResource SegmentPillBrush}"
                                     IsHitTestVisible="False">
                                 <Border.RenderTransform>
                                     <TranslateTransform x:Name="ThemePillShift" X="0" />
