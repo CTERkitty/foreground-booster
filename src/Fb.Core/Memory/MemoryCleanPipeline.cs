@@ -125,8 +125,19 @@ internal sealed class MemoryCleanPipeline
     /// 档位 → 计划（**唯一**映射）。保守档（含一切没显式传档位的既有调用方）得到 5 步，
     /// 激进档得到 6 步（多一步注册表缓存）。
     /// </summary>
-    public static IReadOnlyList<MemoryCleanStep> PlanFor(MemoryCleanProfile profile) =>
-        profile == MemoryCleanProfile.Aggressive ? AggressiveSteps : OrderedSteps;
+    public static IReadOnlyList<MemoryCleanStep> PlanFor(MemoryCleanProfile profile) => profile switch
+    {
+        MemoryCleanProfile.Aggressive => AggressiveSteps,
+        // T38：仅待命页档只跑 standby 一步 —— 一个进程都不碰，也不碰文件缓存/注册表缓存/脏页。
+        MemoryCleanProfile.StandbyOnly => StandbyOnlySteps,
+        _ => OrderedSteps,
+    };
+
+    /// <summary>仅待命页档的计划：只有 standby 一步（T38）。</summary>
+    public static readonly IReadOnlyList<MemoryCleanStep> StandbyOnlySteps = new[]
+    {
+        MemoryCleanStep.StandbyLists,
+    };
 
     /// <summary>脏页刷写成功后单独等待的毫秒数（写盘要时间）。</summary>
     public const int ModifiedPagesSettleMs = 500;

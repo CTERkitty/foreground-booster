@@ -481,7 +481,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
             // T38：10 分钟内重复按 → 低优先级清理；否则深度清理
             var isDeepClean = _lastDeepCleanTime == DateTime.MinValue
                               || (DateTime.Now - _lastDeepCleanTime).TotalMinutes >= 10;
-            var useProfile = isDeepClean ? MemoryCleanProfile.Aggressive : MemoryCleanProfile.Conservative;
+            var useProfile = isDeepClean ? MemoryCleanProfile.Aggressive : MemoryCleanProfile.StandbyOnly;
             var result = await Task.Run(() => _engine.CleanNow(useProfile));
             if (isDeepClean)
             {
@@ -597,8 +597,9 @@ public sealed class MemoryPanelViewModel : ObservableObject
         // 保守档下两个字段恒等（那一档没有任何全局动作），所以自动路径的数字一个字都没变。
         var releasedMb = result.TotalReleasedBytes / (1024.0 * 1024.0);
         // T38：文案刻意短 —— 左栏只有约 260px 宽，长句会被挤成两行（用户反馈过）。
+        // "（无可回收）"另起一行（用户要求），用换行符分开。
         ResultHeadline = "已释放 " + releasedMb.ToString("0") + " MB"
-                         + (result.TotalReleasedBytes == 0 ? "（无可回收）" : string.Empty);
+                         + (result.TotalReleasedBytes == 0 ? "\n（无可回收）" : string.Empty);
 
         var releasedBreakdown = DescribeReleasedBreakdown(result);
 

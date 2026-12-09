@@ -51,6 +51,20 @@ public enum MemoryCleanProfile
     /// </list>
     /// </summary>
     Aggressive = 1,
+
+    /// <summary>
+    /// 仅待命页档（T38）：**只清低优先级待命页，一个进程都不碰**。
+    /// <para>
+    /// 用途：用户在同一次深度清理后的 10 分钟内再按一次「立即清理」——那时系统缓存刚清过，
+    /// 再跑一遍进程工作集修剪既没有收益，又会让刚被换出的页面立刻被重新读回（等于白折腾）。
+    /// 这一档只回收系统缓存的待命页，代价最小。
+    /// </para>
+    /// <para>
+    /// 与 <see cref="Conservative"/> 的区别：保守档**仍会**修剪进程工作集（门槛 300MB / 上限 30 个）、
+    /// 合并物理页、刷脏页。本档这三步全部跳过，只留 standby 一步（<c>cmd=5</c>，只清低优先级）。
+    /// </para>
+    /// </summary>
+    StandbyOnly = 2,
 }
 
 /// <summary>
@@ -89,23 +103,36 @@ public static class MemoryCleanProfiles
     public const int AggressiveMaxProcesses = 0;
 
     /// <summary>档位 → 稳定 token。</summary>
-    public static string Token(MemoryCleanProfile profile) =>
-        profile == MemoryCleanProfile.Aggressive ? AggressiveToken : ConservativeToken;
+    public static string Token(MemoryCleanProfile profile) => profile switch
+    {
+        MemoryCleanProfile.Aggressive => AggressiveToken,
+        MemoryCleanProfile.StandbyOnly => StandbyOnlyToken,
+        _ => ConservativeToken,
+    };
+
+    /// <summary>仅待命页档的稳定 token。</summary>
+    public const string StandbyOnlyToken = "standby-only";
 
     /// <summary>稳定 token → 档位（认不出来按保守档处理：fail-safe，绝不因拼错而变激进）。</summary>
     public static MemoryCleanProfile FromToken(string? token) =>
         string.Equals(token, AggressiveToken, StringComparison.OrdinalIgnoreCase)
             ? MemoryCleanProfile.Aggressive
-            : MemoryCleanProfile.Conservative;
+            : string.Equals(token, StandbyOnlyToken, StringComparison.OrdinalIgnoreCase)
+                ? MemoryCleanProfile.StandbyOnly
+                : MemoryCleanProfile.Conservative;
 
     /// <summary>本轮**实际**生效的限制。保守档取配置值，激进档取本类的两个常量。</summary>
     public static MemoryCleanLimits EffectiveLimits(MemoryCleanProfile profile, MemoryCleanOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return profile == MemoryCleanProfile.Aggressive
-            ? new MemoryCleanLimits(AggressiveThresholdMb, AggressiveMaxProcesses)
-            : new MemoryCleanLimits(options.ThresholdMb, options.MaxProcesses);
+        return profile switch
+        {
+            MemoryCleanProfile.Aggressive => new MemoryCleanLimits(AggressiveThresholdMb, AggressiveMaxProcesses),
+            // T38：仅待命页档不剪进程，候选上限给 0（不设限）也无妨——计划里根本没有 WorkingSets 这一步。
+            MemoryCleanProfile.StandbyOnly => new MemoryCleanLimits(options.ThresholdMb, 0),
+            _ => new MemoryCleanLimits(options.ThresholdMb, options.MaxProcesses),
+        };
     }
 
     /// <summary>
