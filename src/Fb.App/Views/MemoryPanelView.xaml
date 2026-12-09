@@ -32,14 +32,16 @@
                                Text="{Binding CleanStatusText}" TextAlignment="Center" VerticalAlignment="Bottom"
                                FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
 
-                    <!-- 左·下：清理按钮（垂直居中于 Row1 → 与右侧液体胶囊中心齐平） -->
-                    <Button x:Name="CleanButton" Grid.Row="1" Grid.Column="0"
+                    <!-- 左·下：清理按钮（垂直居中于 Row1 → 与右侧液体胶囊中心齐平）。
+                         右边距必须与上面那行文字**相同**（72），否则两者可用宽度不同、
+                         各自居中的中心会差 36px，看起来就是"文字和按钮对不齐"。 -->
+                    <Button x:Name="CleanButton" Grid.Row="1" Grid.Column="0" Margin="0,0,72,0"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Style="{StaticResource DownloadRingButton}"
                             Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
 
-                    <!-- 右·上：三列数字 -->
-                    <Grid Grid.Row="0" Grid.Column="1">
+                    <!-- 右·上：三列数字（下边距 12 拉开与胶囊的距离；改这里不影响胶囊与按钮的齐平） -->
+                    <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
