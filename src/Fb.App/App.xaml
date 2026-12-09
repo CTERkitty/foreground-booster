@@ -507,7 +507,7 @@
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="Width" Storyboard.TargetProperty="Width"
+                                                <DoubleAnimation Storyboard.TargetProperty="Width"
                                                                  To="48" Duration="0:0:0.2" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Height" To="48" Duration="0:0:0.2" />
                                                 <DoubleAnimation Storyboard.TargetName="CirclePlate" Storyboard.TargetProperty="Opacity"
