@@ -34,6 +34,12 @@ public sealed class MemoryPanelViewModel : ObservableObject
     private bool _purgeLowPriorityStandby;
 
     private bool _cleaning;
+
+    /// <summary>
+    /// T38：上一次深度清理的时间。冷却规则——按下去第一次是最深度清理，
+    /// 之后 10 分钟内再重复按，执行低优先级的清理（不必再提示）。
+    /// </summary>
+    private DateTime _lastDeepCleanTime = DateTime.MinValue;
     private string _cleanButtonText = "立即清理";
     private bool _cleanJustFinished;
 
@@ -469,7 +475,18 @@ public sealed class MemoryPanelViewModel : ObservableObject
             // M6：手动清理恒走**激进档**（清全部待命页 + 不设候选上限），不再看下面那个
             // "低优先级放行"勾选框——那个开关只影响自动清理。代价（之后要重新读盘）由用户
             // 点按钮这一下自己承担；非管理员时清全部那一步会如实失败，结果里会给出提示。
-            var result = await Task.Run(() => _engine.CleanNow());
+            // T38：先完整播放完按钮动画，再执行真正的清理。
+            await Task.Delay(MinButtonAnimMs);
+
+            // T38：10 分钟内重复按 → 低优先级清理；否则深度清理
+            var isDeepClean = _lastDeepCleanTime == DateTime.MinValue
+                              || (DateTime.Now - _lastDeepCleanTime).TotalMinutes >= 10;
+            var useProfile = isDeepClean ? MemoryCleanProfile.Aggressive : MemoryCleanProfile.Conservative;
+            var result = await Task.Run(() => _engine.CleanNow(useProfile));
+            if (isDeepClean)
+            {
+                _lastDeepCleanTime = DateTime.Now;
+            }
             ApplyResult(result, "手动");
             UpdateFrequentCleanReminder(result);
             ReloadHistory();
