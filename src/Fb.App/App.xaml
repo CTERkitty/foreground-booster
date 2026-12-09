@@ -487,9 +487,13 @@
                                         </BeginStoryboard>
                                     </Trigger.EnterActions>
                                 </Trigger>
-                                <!-- 清理中：收成圆 + 环走满 -->
+                                <!-- 清理中：收成圆 + 环走满。
+                                     CornerRadius 必须同步改成 29（= 58/2）—— 底板圆角固定 26 时，
+                                     58×58 的方形配 26 圆角就成了"方圆"，看着像环变成了方块。 -->
                                 <DataTrigger Binding="{Binding IsCleaning}" Value="True">
                                     <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Bd" Property="CornerRadius" Value="29" />
+                                    <Setter TargetName="OkFill" Property="CornerRadius" Value="29" />
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
@@ -521,6 +525,8 @@
                                 <!-- 完成：圆体转成功色 + 对勾一笔画（文字继续保持隐藏——它此时仍在圆态） -->
                                 <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
                                     <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Bd" Property="CornerRadius" Value="29" />
+                                    <Setter TargetName="OkFill" Property="CornerRadius" Value="29" />
                                     <Setter TargetName="OkFill" Property="Opacity" Value="1" />
                                     <Setter TargetName="Ring" Property="Opacity" Value="0" />
                                     <Setter TargetName="CheckMark" Property="Opacity" Value="1" />
