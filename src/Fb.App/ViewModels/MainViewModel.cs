@@ -46,7 +46,7 @@ public sealed class MainViewModel : ObservableObject
     private string _recoveryBanner = string.Empty;
     private bool _recoveryHasResidual;
     private string _hotKeyText = "热键 Ctrl+Alt+Shift+R：注册中…";
-    private bool _showSkipped;
+    private int _rowFilterMode;
     private int _startupSecondsLeft = EngineHost.StartupCooldownRemainingSeconds;
 
     /// <summary>上一次「开启成功」的时刻，用于防误触。</summary>
@@ -210,26 +210,93 @@ public sealed class MainViewModel : ObservableObject
     public ICollectionView RowsView => _rowsView;
 
     /// <summary>
-    /// 是否显示被跳过的行。默认关：一次全量扫描会产出几十条"跳过：系统进程，未调整"，
-    /// 它们不代表任何实际改动，却会把真正动过手的行挤出视野。
+    /// 表格的状态筛选（T36，复刻设计模板 data-table 的顶部胶囊）：0=全部、1=已调整、2=跳过。
+    /// 取代原先那个「显示跳过的项」复选框 —— 胶囊带数量，一眼能看出各类有多少条。
     /// </summary>
-    public bool ShowSkipped
+    public int RowFilterMode
     {
-        get => _showSkipped;
+        get => _rowFilterMode;
         set
         {
-            if (!SetProperty(ref _showSkipped, value))
+            if (!SetProperty(ref _rowFilterMode, value))
             {
                 return;
             }
 
+            OnPropertyChanged(nameof(IsRowFilterAll));
+            OnPropertyChanged(nameof(IsRowFilterApplied));
+            OnPropertyChanged(nameof(IsRowFilterSkipped));
             _rowsView.Refresh();
+            RaiseRowCounts();
         }
     }
 
+    public bool IsRowFilterAll => _rowFilterMode == 0;
+    public bool IsRowFilterApplied => _rowFilterMode == 1;
+    public bool IsRowFilterSkipped => _rowFilterMode == 2;
+
+    /// <summary>全部行数（不受筛选影响，供胶囊上的数字用）。</summary>
+    public int RowCountAll => Rows.Count;
+
+    /// <summary>真正动过手的行数。</summary>
+    public int RowCountApplied => Rows.Count(r => r.IsApplied);
+
+    /// <summary>被跳过的行数。</summary>
+    public int RowCountSkipped => Rows.Count(r => r.IsSkipped);
+
+    /// <summary>
+    /// 右侧汇总（模板的 tb-sum）：默认「共 N 项」，有勾选时变成「共 N 项 · 已选 M 项」。
+    /// 「共」是**当前筛选下可见**的行数，与胶囊语义一致。
+    /// </summary>
+    public string RowSummaryText
+    {
+        get
+        {
+            var visible = 0;
+            foreach (var _ in _rowsView)
+            {
+                visible++;
+            }
+
+            var selected = Rows.Count(r => r.IsSelected);
+            return selected > 0
+                ? "共 " + visible + " 项 · 已选 " + selected + " 项"
+                : "共 " + visible + " 项";
+        }
+    }
+
+    /// <summary>勾选变化后由视图通知重算汇总（行上的 IsSelected 不发通知，见 AppliedRow 注释）。</summary>
+    public void OnRowSelectionChanged()
+    {
+        OnPropertyChanged(nameof(RowSummaryText));
+    }
+
+    /// <summary>行集合变化后刷新计数与汇总（新增/清空时调用）。</summary>
+    private void RaiseRowCounts()
+    {
+        OnPropertyChanged(nameof(RowCountAll));
+        OnPropertyChanged(nameof(RowCountApplied));
+        OnPropertyChanged(nameof(RowCountSkipped));
+        OnPropertyChanged(nameof(RowChipAllText));
+        OnPropertyChanged(nameof(RowChipAppliedText));
+        OnPropertyChanged(nameof(RowChipSkippedText));
+        OnPropertyChanged(nameof(RowSummaryText));
+    }
+
+    // 筛选胶囊上的文字（含计数，T36）。拼成字符串而不是用 MultiBinding：胶囊内容就是一整行文本，
+    // 少一层转换器、也少一次绑定求值。
+    public string RowChipAllText => "全部 " + RowCountAll;
+    public string RowChipAppliedText => "已调整 " + RowCountApplied;
+    public string RowChipSkippedText => "跳过 " + RowCountSkipped;
+
     private bool RowFilter(object item)
     {
-        return _showSkipped || item is not AppliedRow row || !row.IsSkipped;
+        return item is not AppliedRow row || _rowFilterMode switch
+        {
+            1 => row.IsApplied,
+            2 => row.IsSkipped,
+            _ => true,
+        };
     }
 
     public RelayCommand ToggleCommand { get; }
@@ -770,6 +837,9 @@ public sealed class MainViewModel : ObservableObject
             Rows.RemoveAt(Rows.Count - 1);
             _rowIndex.Remove(last.Pid + "|" + last.Field);
         }
+
+        // T36：行集合变了，胶囊上的计数与右侧汇总都要跟着变。
+        RaiseRowCounts();
     }
 
     private void ApplyForeground(ForegroundEventArgs e)

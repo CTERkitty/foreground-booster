@@ -89,44 +89,76 @@
                 </StackPanel>
             </Border>
 
-            <!-- ================= 被调整的进程（表格） ================= -->
+            <!-- ================= 被调整的进程（表格） =================
+                 T36：按设计模板 data-table 改造 —— 顶部状态胶囊筛选（带数量）+ 右侧汇总，
+                 行首勾选 + 表头全选，点表头排序，选中行铺 10% 主色，状态列改成胶囊。
+                 未复刻项：模板的 FLIP 行平移（WPF DataGrid 有行虚拟化，重排动画不可靠）。 -->
             <Border Style="{StaticResource CardFlat}">
                 <StackPanel>
-                    <Grid>
+                    <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="被调整的进程" Style="{StaticResource SectionTitle}"
-                                   VerticalAlignment="Center" />
-                        <CheckBox Grid.Column="1" Content="显示跳过的项" IsChecked="{Binding ShowSkipped}"
-                                  Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,0,0,10" />
+                                   VerticalAlignment="Center" Margin="0" />
+                        <!-- 右侧汇总（模板 tb-sum）：有勾选时变强调色 -->
+                        <TextBlock Grid.Column="1" Text="{Binding RowSummaryText}" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource TextDimBrush}" />
                     </Grid>
 
-                    <DataGrid ItemsSource="{Binding RowsView}" Height="300" MinHeight="180"
-                              EnableRowVirtualization="True" IsReadOnly="True">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="时间" Binding="{Binding TimeText}" Width="72" />
-                            <DataGridTextColumn Header="进程" Binding="{Binding Name}" Width="150" />
-                            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="60" />
-                            <DataGridTextColumn Header="字段" Binding="{Binding Field}" Width="138" />
-                            <DataGridTextColumn Header="原始值" Binding="{Binding Before}" Width="126" />
-                            <DataGridTextColumn Header="当前值" Binding="{Binding After}" Width="158" />
+                    <!-- 状态筛选胶囊（模板 tb-chip）：全部 / 已调整 / 跳过，各带数量 -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <RadioButton Style="{StaticResource FilterChip}" GroupName="RowFilter" Tag="0"
+                                     Content="{Binding RowChipAllText}" Checked="OnRowFilterChecked"
+                                     IsChecked="{Binding IsRowFilterAll, Mode=OneWay}" />
+                        <RadioButton Style="{StaticResource FilterChip}" GroupName="RowFilter" Tag="1"
+                                     Content="{Binding RowChipAppliedText}" Checked="OnRowFilterChecked"
+                                     IsChecked="{Binding IsRowFilterApplied, Mode=OneWay}" />
+                        <RadioButton Style="{StaticResource FilterChip}" GroupName="RowFilter" Tag="2"
+                                     Content="{Binding RowChipSkippedText}" Checked="OnRowFilterChecked"
+                                     IsChecked="{Binding IsRowFilterSkipped, Mode=OneWay}" />
+                    </StackPanel>
 
-                            <!-- 状态列：彩色圆点 + 文字（绿=已应用 / 灰=跳过 / 黄=警告） -->
-                            <DataGridTemplateColumn Header="状态" Width="132">
+                    <DataGrid ItemsSource="{Binding RowsView}" Height="300" MinHeight="180"
+                              EnableRowVirtualization="True" CanUserSortColumns="True"
+                              SelectionMode="Extended" x:Name="AppliedGrid">
+                        <DataGrid.Columns>
+                            <!-- 行首勾选（模板 tb-cb）：双向绑行的 IsSelected，勾选变化时通知 VM 重算汇总 -->
+                            <DataGridTemplateColumn Width="34" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                     Fill="{Binding Status, Converter={StaticResource StatusDot}}" />
-                                            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                                        </StackPanel>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  Checked="OnRowCheckChanged" Unchecked="OnRowCheckChanged"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTextColumn Header="说明" Binding="{Binding Detail}" Width="*" MinWidth="140" />
+                            <DataGridTextColumn Header="时间" Binding="{Binding TimeText}" SortMemberPath="AtUtc" Width="72" IsReadOnly="True" />
+                            <DataGridTextColumn Header="进程" Binding="{Binding Name}" SortMemberPath="Name" Width="150" IsReadOnly="True" />
+                            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" SortMemberPath="Pid" Width="60" IsReadOnly="True" />
+                            <DataGridTextColumn Header="字段" Binding="{Binding Field}" SortMemberPath="Field" Width="138" IsReadOnly="True" />
+                            <DataGridTextColumn Header="原始值" Binding="{Binding Before}" Width="126" IsReadOnly="True" CanUserSort="False" />
+                            <DataGridTextColumn Header="当前值" Binding="{Binding After}" Width="158" IsReadOnly="True" CanUserSort="False" />
+
+                            <!-- 状态列：模板 tb-pill —— 圆角胶囊 + 前置色点 -->
+                            <DataGridTemplateColumn Header="状态" Width="132" SortMemberPath="Status">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource StatusPill}" HorizontalAlignment="Left">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                         Fill="{Binding Status, Converter={StaticResource StatusDot}}" />
+                                                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="NoWrap"
+                                                           FontSize="11" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="说明" Binding="{Binding Detail}" Width="*" MinWidth="140" IsReadOnly="True" CanUserSort="False" />
                         </DataGrid.Columns>
                     </DataGrid>
 

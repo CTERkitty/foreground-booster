@@ -418,7 +418,47 @@
                 </Setter>
             </Style>
 
-            <!-- 档位/外观分段控件里的单段。
+            <!-- 数据表格的状态筛选胶囊（T36，复刻设计模板 data-table 的 tb-chip）：
+                 未选=透明底+细描边+次要色字；选中=蓝底白字。带数量由绑定的文本自带。 -->
+            <Style x:Key="FilterChip" TargetType="RadioButton">
+                <Setter Property="Height" Value="24" />
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Chip" CornerRadius="12" Background="Transparent" Padding="10,0"
+                                    BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
+                                <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SegmentPillBrush}" />
+                                    <Setter TargetName="Chip" Property="BorderBrush" Value="Transparent" />
+                                    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- 表格里的状态胶囊（T36，复刻模板的 tb-pill）：圆角药丸 + 前置色点。
+                 底色统一中性，状态区分交给色点（StatusDot 转换器已给出绿/灰/黄）。 -->
+            <Style x:Key="StatusPill" TargetType="Border">
+                <Setter Property="CornerRadius" Value="9" />
+                <Setter Property="Padding" Value="8,2" />
+                <Setter Property="Background" Value="{DynamicResource SegmentHoverBrush}" />
+            </Style>
+
+            <!-- 档位分段控件里的单段。
                  T35：段自己**不再画任何背景** —— 浅灰悬停胶囊与蓝色选中滑块都是外层 Grid 里的
                  独立图层（悬停层在下、蓝色滑块在上、本段的文字在最上），层级由 MainView /
                  SettingsView 的 XAML 决定。本样式只负责文字颜色：
@@ -1004,6 +1044,11 @@
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                    </Trigger>
+                    <!-- T36：选中行铺 10% 主色（复刻设计模板 data-table 的 .tb-tr.sel）。
+                         Cell 样式已把选中背景压成 Transparent，所以这里能看见。 -->
+                    <Trigger Property="IsSelected" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource RowSelectedBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>

@@ -114,6 +114,8 @@
     <!-- T35：分段控件的「选中胶囊」底色。浅色下刻意不用 AccentBrush(#1B5FD9 深蓝)：
          深蓝 + 白字对比过强（用户反馈），改用更亮的蓝让明度差变小。 -->
     <SolidColorBrush x:Key="SegmentPillBrush" Color="#4C8DFF" />
+    <!-- T36：数据表格选中行的底色 = 主色 10%（与 Dark.xaml 同名同数） -->
+    <SolidColorBrush x:Key="RowSelectedBrush" Color="#1A4C8DFF" />
 
     <!-- ============================================================
          T9 新增 16 个键，与 Dark.xaml 同名同数。分四组：

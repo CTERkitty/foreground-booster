@@ -21,6 +21,11 @@ public sealed class EngineStatusEventArgs : EventArgs
 }
 
 /// <summary>UI 表格的一行：一个进程的一个字段。</summary>
+/// <remarks>
+/// T36：加 <see cref="IsSelected"/>（表格行勾选，用于底部"已选 N 项"汇总）。
+/// 它是**可变**的（用户点复选框），但不发 PropertyChanged —— 汇总由 VM 在勾选事件里重算，
+/// 这样一行只有一个观察者，不必给每行都挂通知链。
+/// </remarks>
 public sealed record AppliedRow(
     DateTime AtUtc,
     int Pid,
@@ -34,6 +39,9 @@ public sealed record AppliedRow(
     public bool IsSkipped => Status.StartsWith("跳过", StringComparison.Ordinal);
     public bool IsApplied => Status is "已压制" or "已提升";
     public string TimeText => AtUtc.ToLocalTime().ToString("HH:mm:ss");
+
+    /// <summary>表格行勾选状态（T36，见类型注释）。</summary>
+    public bool IsSelected { get; set; }
 }
 
 public sealed class AppliedBatchEventArgs : EventArgs

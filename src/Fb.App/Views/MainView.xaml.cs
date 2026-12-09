@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Fb.App.Controls;
+using Fb.App.ViewModels;
 
 namespace Fb.App.Views;
 
@@ -34,4 +35,21 @@ public partial class MainView : UserControl
 
     private void OnTierBarMouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
         => SegmentPill.UpdateHover(TierBar, TierHoverPill, TierHoverShift, TierSegmentCount, 0, visible: false);
+
+    // ── T36：数据表格（被调整的进程）────────────────────────────────────────
+
+    /// <summary>状态筛选胶囊：把 Tag 里的模式号写回 VM（0=全部 / 1=已调整 / 2=跳过）。</summary>
+    private void OnRowFilterChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string tag }
+            && int.TryParse(tag, out var mode)
+            && DataContext is MainViewModel vm)
+        {
+            vm.RowFilterMode = mode;
+        }
+    }
+
+    /// <summary>行勾选变化：行上的 IsSelected 不发通知（见 AppliedRow 注释），这里主动让 VM 重算汇总。</summary>
+    private void OnRowCheckChanged(object sender, RoutedEventArgs e)
+        => (DataContext as MainViewModel)?.OnRowSelectionChanged();
 }

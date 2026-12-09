@@ -113,6 +113,8 @@
     <SolidColorBrush x:Key="CapsuleShimmerBrush" Color="#BFE2FF" />
     <!-- T35：分段控件的「选中胶囊」底色（与 Light.xaml 同名同数）。深色下与 AccentBrush 同值。 -->
     <SolidColorBrush x:Key="SegmentPillBrush" Color="#4C8DFF" />
+    <!-- T36：数据表格选中行的底色 = 主色 10%（模板 .tb-tr.sel 的 color-mix(primary 10%)） -->
+    <SolidColorBrush x:Key="RowSelectedBrush" Color="#1A4C8DFF" />
 
     <!-- ============================================================
          以下 15 个键是 T9 新增：把原先散落在 App.xaml / C# 里的、按深底调的
