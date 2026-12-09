@@ -422,10 +422,11 @@
                  待发=胶囊（表面色底 + 文字色字 + 下载箭头）；松手后宽度/高度弹簧收缩成 58×58 圆，
                  文字淡出、外圈进度环顺时针走满；满圈后圆体转成功色、箭头下沉淡出、一笔画出白勾；
                  停约 1.2 秒由 VM 复位状态，尺寸弹簧舒展回胶囊。 -->
-            <!-- 「进度下载」清理按钮（T38）。实现方式刻意做成"三图层 + Visibility 切换"：
-                 待机胶囊 / 清理中(圆+环) / 完成(绿圆+勾) 各自独立、由 DataTrigger 切 Visibility。
-                 Visibility 没有本地值，Setter 必定生效 —— 之前用 Width/CornerRadius/Opacity 动画
-                 去变形同一个元素，反复被"本地值优先级"和"动画截断"坑到（用户三次反馈没动画）。 -->
+            <!-- 「进度下载」清理按钮（T38）。结构：两块底板（胶囊 Border / 圆形 Ellipse）交叉淡入，
+                 外层按钮本身做尺寸动画（144×52 ⇄ 48×48）—— 于是"椭圆↔圆"的变形是连续动画，
+                 而不是瞬间换形。内容层（文字/环/勾）用 Visibility 与 Opacity 切换。
+                 ⚠ 尺寸动画能成立的前提是 VM 给了 1.5 秒最短窗口（见 MemoryPanelViewModel.MinButtonAnimMs），
+                 否则清理很快时 IsCleaning 秒退、动画会被移除。 -->
             <Style x:Key="DownloadRingButton" TargetType="Button">
                 <Setter Property="Width" Value="144" />
                 <Setter Property="Height" Value="52" />
@@ -438,63 +439,123 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
                             <Grid>
-                                <!-- ① 待机：胶囊 + 文字 -->
-                                <Border x:Name="IdleCapsule" CornerRadius="26" Background="{DynamicResource ChipBrush}"
-                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
+                                <!-- 底板 A：胶囊（待机） -->
+                                <Border x:Name="CapsulePlate" CornerRadius="26" Background="{DynamicResource ChipBrush}"
+                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" />
+                                <!-- 底板 B：圆形（清理中）与成功圆（完成） -->
+                                <Ellipse x:Name="CirclePlate" Opacity="0" Fill="{DynamicResource ChipBrush}"
+                                         Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1" />
+                                <Ellipse x:Name="OkPlate" Opacity="0" Fill="{DynamicResource SuccessBrush}" />
 
-                                <!-- ② 清理中：圆形底板 + 进度环（居中于按钮，58×58 落在胶囊中央） -->
-                                <Grid x:Name="BusyCircle" Width="48" Height="48" Opacity="0" Visibility="Collapsed"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Ellipse Fill="{DynamicResource ChipBrush}"
-                                             Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1" />
-                                    <controls:RingArc x:Name="Ring" Progress="0" Thickness="3" Margin="2"
-                                                      TrackBrush="{DynamicResource ControlBorderBrush}"
-                                                      ProgressBrush="{DynamicResource AccentBrush}" />
-                                </Grid>
+                                <!-- 文字（待机态） -->
+                                <ContentPresenter x:Name="IdleText" HorizontalAlignment="Center" VerticalAlignment="Center" />
 
-                                <!-- ③ 完成：绿色圆 + 白色对勾 -->
-                                <Grid x:Name="DoneCircle" Width="48" Height="48" Opacity="0" Visibility="Collapsed"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Ellipse Fill="{DynamicResource SuccessBrush}" />
-                                    <Path x:Name="CheckMark" Stretch="Uniform" Width="20" Height="20"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Stroke="White" StrokeThickness="2.6" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                          Data="M2,11 L8,17 L20,5" />
-                                </Grid>
+                                <!-- 进度环（清理中）：固定 40×40 居中，随按钮尺寸一起被视觉容纳 -->
+                                <controls:RingArc x:Name="Ring" Width="40" Height="40" Progress="0" Thickness="3"
+                                                  Opacity="0" IsHitTestVisible="False"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  TrackBrush="{DynamicResource ControlBorderBrush}"
+                                                  ProgressBrush="{DynamicResource AccentBrush}" />
+
+                                <!-- 对勾（完成） -->
+                                <Path x:Name="CheckMark" Stretch="Uniform" Width="20" Height="20" Opacity="0"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Stroke="White" StrokeThickness="2.6" StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Data="M2,11 L8,17 L20,5" />
                             </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="IdleCapsule" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                    <Setter TargetName="CapsulePlate" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Opacity" Value="0.6" />
                                 </Trigger>
 
-                                <!-- 清理中：换到圆形 + 环走满 -->
+                                <!-- 清理中：胶囊 → 圆的连续变形 + 环走满 -->
                                 <DataTrigger Binding="{Binding IsCleaning}" Value="True">
-                                    <Setter TargetName="IdleCapsule" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="BusyCircle" Property="Visibility" Value="Visible" />
-                                    <Setter TargetName="BusyCircle" Property="Opacity" Value="1" />
+                                    <Setter TargetName="IdleText" Property="Visibility" Value="Collapsed" />
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="48" Duration="0:0:0.5">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.5" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="48" Duration="0:0:0.5">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.5" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="CapsulePlate" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.34" />
+                                                <DoubleAnimation Storyboard.TargetName="CirclePlate" Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.34" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 From="0" To="1" Duration="0:0:0.24" BeginTime="0:0:0.34" />
                                                 <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Progress"
-                                                                 From="0" To="1" Duration="0:0:1.1" />
+                                                                 From="0" To="1" Duration="0:0:1.0" BeginTime="0:0:0.4" />
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
                                 </DataTrigger>
 
-                                <!-- 完成：绿色圆 + 对勾 -->
+                                <!-- 完成：圆体转成功色 + 对勾 -->
                                 <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
-                                    <Setter TargetName="IdleCapsule" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="BusyCircle" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="DoneCircle" Property="Visibility" Value="Visible" />
-                                    <Setter TargetName="DoneCircle" Property="Opacity" Value="1" />
+                                    <Setter TargetName="IdleText" Property="Visibility" Value="Collapsed" />
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Width" Storyboard.TargetProperty="Width"
+                                                                 To="48" Duration="0:0:0.2" />
+                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="48" Duration="0:0:0.2" />
+                                                <DoubleAnimation Storyboard.TargetName="CirclePlate" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.3" />
+                                                <DoubleAnimation Storyboard.TargetName="OkPlate" Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.3" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.25" />
+                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.18" BeginTime="0:0:0.12" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
                                 </DataTrigger>
+
+                                <!-- 回到待机：圆的 → 胶囊的连续回弹 + 各层复位 -->
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsCleaning}" Value="False" />
+                                        <Condition Binding="{Binding CleanJustFinished}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <MultiDataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="144" Duration="0:0:0.52">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.55" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="52" Duration="0:0:0.52">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.55" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="CapsulePlate" Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.3" BeginTime="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetName="CirclePlate" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.24" />
+                                                <DoubleAnimation Storyboard.TargetName="OkPlate" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.24" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.2" />
+                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.2" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </MultiDataTrigger.EnterActions>
+                                </MultiDataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
