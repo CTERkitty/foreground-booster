@@ -31,7 +31,7 @@
                          文案刻意短（VM 里初值只有"还没有清理记录"）—— 左栏窄，长句会被挤成两行。 -->
                     <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,0,72,14"
                                Text="{Binding CleanStatusText}" TextAlignment="Center" VerticalAlignment="Bottom"
-                               FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                               FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
 
                     <!-- 左·下：清理按钮（垂直居中于 Row1 → 与右侧液体胶囊中心齐平）。
                          右边距必须与上面那行文字**相同**（72），否则两者可用宽度不同、

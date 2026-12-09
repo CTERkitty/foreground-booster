@@ -450,6 +450,20 @@
                                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                                 <Ellipse x:Name="OkCircle" Opacity="0" Fill="{DynamicResource SuccessBrush}"
                                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+
+                                <!-- 进度环：尺寸 54 **小于**按钮圆 58，完全落在圆内 —— 之前取 76/66 超出圆外，
+                                     那才是"环看起来形状不对"的来源。 -->
+                                <controls:RingArc x:Name="Ring" Width="54" Height="54" Progress="0" Thickness="3"
+                                                  Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  TrackBrush="{DynamicResource ControlBorderBrush}"
+                                                  ProgressBrush="{DynamicResource AccentBrush}">
+                                    <controls:RingArc.RenderTransform>
+                                        <TransformGroup>
+                                            <ScaleTransform ScaleX="0.84" ScaleY="0.84" />
+                                        </TransformGroup>
+                                    </controls:RingArc.RenderTransform>
+                                </controls:RingArc>
                                 <!-- 待发内容：只有文字（T38 按用户要求去掉下载箭头图标） -->
                                 <StackPanel x:Name="IdleRow" Orientation="Horizontal"
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -496,7 +510,16 @@
                                                                  To="0" Duration="0:0:0.26" />
                                                 <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
                                                                  To="1" Duration="0:0:0.26" />
-                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.58">
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 From="0" To="1" Duration="0:0:0.26" BeginTime="0:0:0.42" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 From="0.84" To="1" Duration="0:0:0.48" BeginTime="0:0:0.42" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 From="0.84" To="1" Duration="0:0:0.48" BeginTime="0:0:0.42" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Progress"
+                                                                 From="0" To="1" Duration="0:0:0.82" BeginTime="0:0:0.55" />                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.58">
                                                     <DoubleAnimation.EasingFunction>
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
                                                     </DoubleAnimation.EasingFunction>
@@ -519,6 +542,8 @@
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.3" />
                                                 <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
                                                                  To="0" Duration="0:0:0.3" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.2" />
