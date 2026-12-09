@@ -277,7 +277,8 @@
                                 <!-- T34：切边流光层。只画 3 DIP 宽的边环（不在按钮内部铺整块光），
                                      几何填充自带抗锯齿，且刻意不用 Effect（分层窗口软件渲染下常驻模糊太贵）。 -->
                                 <controls:CapsuleShimmer x:Name="Shimmer"
-                                                         LightBrush="{DynamicResource CapsuleShimmerBrush}" />
+                                                         LightBrush="{DynamicResource CapsuleShimmerBrush}"
+                                                         IsActive="{Binding IsShimmerActive}" />
                                 <Border x:Name="Hover" CornerRadius="38" Background="{DynamicResource HoverOverlayBrush}" Visibility="Collapsed" />
                                 <!-- T34：底部内高光（WPF 没有 inset shadow，用"只在下半部有 alpha"的线性渐变近似） -->
                                 <Border x:Name="Hi" CornerRadius="36" Margin="2" IsHitTestVisible="False" Opacity="0.65">
@@ -378,11 +379,8 @@
                                     <Setter TargetName="Shimmer" Property="SweepOpacity" Value="1" />
                                     <Setter TargetName="Shimmer" Property="PlateOpacity" Value="0.8" />
                                 </DataTrigger>
-                                <!-- T34：关闭引擎（正在恢复改动）期间**不跑流光**——用户明确要求。
-                                     IsActive=false 让光层整层零绘制，不只是看不见。 -->
-                                <DataTrigger Binding="{Binding IsShimmerHidden}" Value="True">
-                                    <Setter TargetName="Shimmer" Property="IsActive" Value="False" />
-                                </DataTrigger>
+                                <!-- T34：关闭态不跑流光由 CapsuleShimmer.IsActive 直接绑 IsShimmerActive 控制
+                                     （已关闭 / 正在关闭 → 整层零绘制；已开启 / 正在开启 → 流动）。 -->
                                 <DataTrigger Binding="{Binding IsEngineOn}" Value="True">
                                     <Setter TargetName="Capsule" Property="Background" Value="{DynamicResource AccentGradient}" />
                                     <Setter TargetName="Capsule" Property="BorderBrush" Value="{DynamicResource CapsuleAccentBorderBrush}" />

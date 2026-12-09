@@ -249,11 +249,16 @@ public sealed class MainViewModel : ObservableObject
     public bool IsBusy => _isBusy;
 
     /// <summary>
-    /// 关闭引擎（正在恢复改动）期间为 true：主控胶囊的流光层据此整层停绘（T34，用户要求
-    /// "关闭的时候不用播放流水线动画"）。与 <see cref="IsBusy"/> 的区别是它**只覆盖关闭方向**——
-    /// 开启方向的过场动画保留。
+    /// 主控胶囊的流光层是否绘制（T34）。**引擎关着就不画**——用户明确要求"已经关闭的时候不播放动画"，
+    /// 所以关闭态是干净的（只剩 2px 描边），流光只在真正运行或正在开启时才动。
+    /// <list type="bullet">
+    /// <item>已开启：<c>true</c>（持续流动，表示引擎在跑）</item>
+    /// <item>正在开启：<c>true</c>（过场动画，点下去就有反馈）</item>
+    /// <item>已关闭（待机）：<c>false</c>（静止，整层零绘制）</item>
+    /// <item>正在关闭/恢复：<c>false</c>（用户要求关闭过程也不要流光）</item>
+    /// </list>
     /// </summary>
-    public bool IsShimmerHidden => _isClosing;
+    public bool IsShimmerActive => IsEngineOn || (_isBusy && !_isClosing);
 
     private bool _isClosing;
 
@@ -627,7 +632,6 @@ public sealed class MainViewModel : ObservableObject
 
         _isBusy = true;
         _isClosing = true;
-        OnPropertyChanged(nameof(IsShimmerHidden));
         BusyText = "正在恢复所有改动…";
         RefreshCommands();
         try
@@ -653,7 +657,6 @@ public sealed class MainViewModel : ObservableObject
         {
             _isBusy = false;
             _isClosing = false;
-            OnPropertyChanged(nameof(IsShimmerHidden));
             BusyText = string.Empty;
             RefreshCommands();
         }
@@ -704,6 +707,9 @@ public sealed class MainViewModel : ObservableObject
     private void RefreshCommands()
     {
         OnPropertyChanged(nameof(IsBusy));
+        // T34：流光是否绘制跟着引擎状态走（见 IsShimmerActive）。所有会改变
+        // IsEngineOn / IsBusy / _isClosing 的路径最后都会调到这里，所以放在这里统一通知。
+        OnPropertyChanged(nameof(IsShimmerActive));
         ToggleCommand.RaiseCanExecuteChanged();
         RestoreAllCommand.RaiseCanExecuteChanged();
         Pause30Command.RaiseCanExecuteChanged();
