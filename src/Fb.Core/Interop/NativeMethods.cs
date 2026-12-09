@@ -576,4 +576,235 @@ public static class NativeMethods
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
         public string szCSDVersion;
     }
+
+    // ---------------------------------------------------------------------
+    // Monitor work area (user32) —— 供 UI 层量「当前显示器工作区」用
+    //
+    // 为什么这里另有一组 MonitorFromWindow / GetMonitorInfoW：Fb.Core 内部的
+    // Policy/ForegroundInterop.cs 也声明了一套，但那是 internal、只服务于全屏判定，
+    // Fb.App 看不见。本项目各域的 Win32 入口按文件分域声明（见 ForegroundInterop
+    // 文件头注释的同一约定），所以这里再声明一组给 UI 层用，而不是把 internal 类型
+    // 提升成 public 去暴露一整片无关 API。
+    // ---------------------------------------------------------------------
+
+    /// <summary>MONITOR_DEFAULTTONEAREST: 窗口不在任何监视器上时返回最近的一台。</summary>
+    public const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
+
+    /// <summary>物理像素矩形（GetMonitorInfoW 的 rcMonitor / rcWork 都是这个单位）。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+
+        /// <summary>Right - Left，物理像素。</summary>
+        public readonly int Width => Right - Left;
+
+        /// <summary>Bottom - Top，物理像素。</summary>
+        public readonly int Height => Bottom - Top;
+    }
+
+    /// <summary>
+    /// MONITORINFO（40 字节）。调用前 <see cref="cbSize"/> 必须等于
+    /// <c>Marshal.SizeOf&lt;MONITORINFO&gt;()</c>，否则 GetMonitorInfoW 返回 FALSE +
+    /// ERROR_INVALID_PARAMETER。
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    /// <summary>
+    /// MonitorFromWindow: 取 hwnd 所在的监视器句柄。失败返回 NULL（不抛异常，
+    /// 也不会置 last error，所以这里不声明 SetLastError）。
+    /// </summary>
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    /// <summary>
+    /// GetMonitorInfoW: 成功时 <c>lpmi.rcWork</c> 是**物理像素**的工作区
+    /// （已扣掉任务栏与贴靠的 AppBar）。要换成 DIP 必须自己除以 DPI 比例，
+    /// 这个 API 不做任何 DPI 虚拟化。
+    /// </summary>
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetMonitorInfoW(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    // ---------------------------------------------------------------------
+    // 托盘图标 (shell32 + user32)
+    //
+    // 直接从 WinForms 的 NotifyIcon 换成了 Shell_NotifyIconW：WinForms 会带进
+    // 整个 System.Windows.Forms 程序集（约 21 MB 发布体积），而托盘只需要下面这几个入口。
+    // ---------------------------------------------------------------------
+
+    /// <summary>NIM_ADD: 添加图标。</summary>
+    public const uint NIM_ADD = 0x00000000;
+
+    /// <summary>NIM_MODIFY: 修改已有图标（改图标 / 改提示文字 / 弹气泡都走这个）。</summary>
+    public const uint NIM_MODIFY = 0x00000001;
+
+    /// <summary>NIM_DELETE: 删除图标。进程退出前必须调，否则图标会留在通知区直到鼠标划过。</summary>
+    public const uint NIM_DELETE = 0x00000002;
+
+    /// <summary>NIF_MESSAGE: uCallbackMessage 有效（托盘把鼠标消息投递到 hWnd）。</summary>
+    public const uint NIF_MESSAGE = 0x00000001;
+
+    /// <summary>NIF_ICON: hIcon 有效。</summary>
+    public const uint NIF_ICON = 0x00000002;
+
+    /// <summary>NIF_TIP: szTip 有效（鼠标悬停的多行提示）。</summary>
+    public const uint NIF_TIP = 0x00000004;
+
+    /// <summary>NIF_INFO: 气泡提示字段有效（szInfo / szInfoTitle / dwInfoFlags / uTimeout）。</summary>
+    public const uint NIF_INFO = 0x00000010;
+
+    /// <summary>NIIF_INFO: 气泡用「信息」图标。等价的还有 NONE / WARNING / ERROR。</summary>
+    public const uint NIIF_INFO = 0x00000001;
+
+    /// <summary>WM_NULL: 菜单关闭后往托盘窗口补投一条空消息。</summary>
+    public const int WM_NULL = 0x0000;
+
+    /// <summary>WM_APP: 自定义消息的起始值。托盘回调用它 +1。</summary>
+    public const int WM_APP = 0x8000;
+
+    /// <summary>WM_CONTEXTMENU: 键盘/上下文菜单键触发。</summary>
+    public const int WM_CONTEXTMENU = 0x007B;
+
+    /// <summary>WM_LBUTTONUP: 左键抬起。</summary>
+    public const int WM_LBUTTONUP = 0x0202;
+
+    /// <summary>WM_LBUTTONDBLCLK: 左键双击（托盘「打开主窗口」的触发消息）。</summary>
+    public const int WM_LBUTTONDBLCLK = 0x0203;
+
+    /// <summary>WM_RBUTTONUP: 右键抬起（托盘右键菜单的触发消息）。</summary>
+    public const int WM_RBUTTONUP = 0x0205;
+
+    /// <summary>
+    /// NOTIFYICONDATAW（Vista+ 布局：x64 下 976 字节，x86 下 956）。
+    ///
+    /// <para>
+    /// 坑一：<c>cbSize</c> 必须精确等于结构体真实大小，否则 Shell_NotifyIconW 直接
+    /// 返回 FALSE + ERROR_INVALID_PARAMETER，图标不出现、也没有任何提示。这里不硬编码
+    /// 976，而是由 <see cref="Create"/> 用 Marshal.SizeOf 现算，32/64 位都自动对。
+    /// </para>
+    /// <para>
+    /// 坑二：<c>uTimeout</c> 与 <c>uVersion</c> 在原头文件里是 union。本实现**不调**
+    /// NIM_SETVERSION，走的是 legacy 回调语义（lParam 就是鼠标消息本身、wParam 是
+    /// 图标 uID），比 v4 语义简单且够用，所以这个字段只当气泡超时用。
+    /// </para>
+    /// <para>
+    /// 坑三：szTip / szInfo / szInfoTitle 是内联定长字符数组，用 ByValTStr 表达会让结构体
+    /// 变成非 blittable —— 每次调用都要 marshaller 复制一遍。Shell_NotifyIconW 是进程内
+    /// shell 调用，这点开销可忽略。**字符串字段绝不能是 null**，用 <see cref="Create"/> 建。
+    /// </para>
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct NOTIFYICONDATAW
+    {
+        public uint cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public uint uFlags;
+        public uint uCallbackMessage;
+        public IntPtr hIcon;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string szTip;
+
+        public uint dwState;
+        public uint dwStateMask;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string szInfo;
+
+        public uint uTimeout;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+        public string szInfoTitle;
+
+        public uint dwInfoFlags;
+        public Guid guidItem;
+        public IntPtr hBalloonIcon;
+
+        /// <summary>
+        /// 建一个「所有字段合法」的实例：cbSize 现算，三个内联字符串显式初始化成空串
+        /// （ByValTStr 遇到 null 会在 marshal 阶段抛异常）。
+        /// </summary>
+        public static NOTIFYICONDATAW Create() => new()
+        {
+            cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
+            szTip = string.Empty,
+            szInfo = string.Empty,
+            szInfoTitle = string.Empty,
+        };
+    }
+
+    /// <summary>
+    /// Shell_NotifyIconW: 托盘图标唯一的入口。dwMessage 是 NIM_*，lpData 必须带正确的
+    /// cbSize 与 uID。返回 FALSE 时不保证写了 last error（例如 explorer 还没就绪），
+    /// 所以调用方只能记日志，不能靠 GetLastWin32Error 判断原因。
+    /// </summary>
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool Shell_NotifyIconW(uint dwMessage, ref NOTIFYICONDATAW lpData);
+
+    /// <summary>
+    /// RegisterWindowMessageW: 注册一条全局自定义消息。托盘用它拿 "TaskbarCreated"，
+    /// explorer.exe 重启后会广播这条消息 —— 不重新 NIM_ADD 图标就永久消失。
+    /// 返回 0 表示失败。
+    /// </summary>
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern uint RegisterWindowMessageW(string lpString);
+
+    /// <summary>
+    /// SetForegroundWindow: 弹出托盘右键菜单前必须先抢前台，否则菜单弹出后
+    /// 点别处不会关闭（Win32 菜单的已知行为，WinForms 的 NotifyIcon 内部也在做同样的事）。
+    /// </summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    /// <summary>PostMessageW: 异步投递消息，不阻塞、不等对方处理（菜单关闭后补 WM_NULL 用）。</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool PostMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+    /// <summary>
+    /// LookupIconIdFromDirectoryEx: 在内存里的 ICO 目录（ICONDIR）中挑最匹配 cx×cy 的
+    /// 那一帧，返回它在资源块里的**字节偏移**（不是资源 ID，尽管名字叫 Id）。
+    /// 传 fIcon = true 表示按图标（而不是光标）解析。
+    /// </summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern int LookupIconIdFromDirectoryEx(
+        byte[] presbits,
+        [MarshalAs(UnmanagedType.Bool)] bool fIcon,
+        int cxDesired,
+        int cyDesired,
+        uint Flags);
+
+    /// <summary>
+    /// CreateIconFromResourceEx: 把 RT_ICON 格式的图像数据（Vista 之后也可以是内嵌 PNG）
+    /// 变成一个 HICON。**返回的 HICON 归调用方所有**，用完必须 DestroyIcon，否则每个
+    /// 实例泄漏一个 GDI 对象。dwVer 传 0x00030000。
+    /// </summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr CreateIconFromResourceEx(
+        byte[] presbits,
+        uint dwResSize,
+        [MarshalAs(UnmanagedType.Bool)] bool fIcon,
+        uint dwVer,
+        int cxDesired,
+        int cyDesired,
+        uint Flags);
+
+    /// <summary>DestroyIcon: 释放 CreateIconFromResourceEx 造出来的 HICON。</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DestroyIcon(IntPtr hIcon);
 }

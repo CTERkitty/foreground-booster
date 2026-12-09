@@ -7,6 +7,7 @@ using System.Windows.Media.Animation;
 using Fb.App.Controls;
 using Fb.App.Services;
 using Fb.App.ViewModels;
+using Fb.Core;
 
 namespace Fb.App;
 
@@ -161,7 +162,17 @@ public partial class MainWindow : Window
         Top = _dipWork.Top + Math.Max(0, (_dipWork.Height - h) / 2);
     }
 
-    /// <summary>把当前显示器工作区从物理像素换算成 WPF 的 DIP，存进 _dipWork。</summary>
+    /// <summary>
+    /// 把当前显示器工作区从物理像素换算成 WPF 的 DIP，存进 _dipWork。
+    ///
+    /// <para>
+    /// 走原生 <c>MonitorFromWindow</c> + <c>GetMonitorInfoW</c>，而不是
+    /// <c>System.Windows.Forms.Screen.FromHandle</c>：后者为了一个工作区矩形把整个
+    /// WinForms 程序集（约 21 MB）拖进发布产物。<c>rcWork</c> 是**物理像素**且不做 DPI
+    /// 虚拟化，所以仍然要除以 _dpiScale —— _dipWork 的既有语义（Left/Top/Width/Height
+    /// 全是 DIP，窗口定位直接拿它算）在这里必须原样保持。
+    /// </para>
+    /// </summary>
     private void MeasureDesktop()
     {
         try
@@ -170,14 +181,19 @@ public partial class MainWindow : Window
             _dpiScale = dpi.DpiScaleX > 0.1 ? dpi.DpiScaleX : 1.0;
 
             var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-            var screen = System.Windows.Forms.Screen.FromHandle(handle);
-            if (screen is null)
+            var monitor = NativeMethods.MonitorFromWindow(handle, NativeMethods.MONITOR_DEFAULTTONEAREST);
+            var info = new NativeMethods.MONITORINFO
+            {
+                cbSize = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.MONITORINFO>(),
+            };
+
+            if (monitor == IntPtr.Zero || !NativeMethods.GetMonitorInfoW(monitor, ref info))
             {
                 _dipWork = SystemParameters.WorkArea;
             }
             else
             {
-                var wa = screen.WorkingArea;
+                var wa = info.rcWork;
                 _dipWork = new Rect(wa.Left / _dpiScale, wa.Top / _dpiScale, wa.Width / _dpiScale, wa.Height / _dpiScale);
             }
         }

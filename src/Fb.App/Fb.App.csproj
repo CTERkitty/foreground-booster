@@ -9,9 +9,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <UseWPF>true</UseWPF>
-    <!-- 仅为了 NotifyIcon / ContextMenuStrip：这是 BCL 自带的 System.Windows.Forms，
-         不是第三方 NuGet 包。图标本身仍用 WPF Geometry 画。 -->
-    <UseWindowsForms>true</UseWindowsForms>
+    <!-- 不引 System.Windows.Forms：屏幕工作区走 MonitorFromWindow/GetMonitorInfoW，
+         托盘走 Shell_NotifyIconW（见 Services/TrayService.cs）。曾经为了 NotifyIcon
+         打开过 UseWindowsForms，整个 WinForms 程序集因此被拖进发布产物（约 21 MB）。 -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- exe 的应用程序图标（资源管理器 / 任务栏 / 右键菜单都读它）。
          多尺寸 .ico：16/24/32/48/64 用 32bpp BMP 帧，128/256 用内嵌 PNG 帧。
@@ -26,19 +26,10 @@
     <FileVersion>1.2.31.0</FileVersion>
     <Description>前台应用资源优先 + 内存清理 + 电源计划管理，所有改动可一键恢复</Description>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <!-- 这个 WinForms 分析器（WFAC010）要求把高 DPI 设置从 manifest 挪到
-         ApplicationHighDpiMode 项目属性。本项目是 WPF 主导，PerMonitorV2 必须留在
-         manifest 里才对 WPF 生效；同时给出项目属性，两边都满足，只屏蔽这条误报。 -->
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <!-- 高 DPI 只有一处来源：PerMonitorV2 写在本项目的 app.manifest 里（WPF 只认它）。
+         以前还有一份 ApplicationHighDpiMode + NoWarn WFAC010，那是 WinForms 分析器的
+         要求；UseWindowsForms 去掉之后两者都不再需要，删掉避免出现第二处 DPI 配置。 -->
   </PropertyGroup>
-
-  <!-- WinForms 的隐式 using 会和 WPF 的 System.Windows 撞名（Application/MessageBox/...），
-       全部去掉，需要的地方写别名。 -->
-  <ItemGroup>
-    <Using Remove="System.Windows.Forms" />
-    <Using Remove="System.Drawing" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Fb.Core\Fb.Core.csproj" />
@@ -49,5 +40,51 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\powercfg.pow" />
   </ItemGroup>
+
+  <!--
+    自包含发布时，Microsoft.WindowsDesktop.App 运行时包会把**整套** WinForms 与
+    System.Drawing.Common 一起铺进发布产物（约 21 MB），跟本项目用没用到无关——
+    关掉 <UseWindowsForms> 也不会让它们消失，因为它们是共享框架的一部分。
+
+    实测依据（v1.2.31，win-x64 自包含）：把发布产物跑起来、逐个访问全部 5 个页面，
+    进程的模块列表里**没有任何** System.Windows.Forms* / System.Drawing.Common /
+    PresentationUI / DiaSymReader —— 也就是说这些文件只会占体积，永远不会被加载。
+
+    所以这里在发布阶段把它们从 ResolvedFileToPublish 里摘掉:
+
+      * System.Windows.Forms*, WindowsFormsIntegration —— WinForms 全家桶
+      * System.Drawing.Common / System.Drawing.Design / PresentationFramework-SystemDrawing
+        —— 只有 WinForms 那条链用它；WPF 本身只用 System.Drawing.Primitives
+        （System.ComponentModel.TypeConverter 依赖，必须保留）
+      * Microsoft.VisualBasic.Forms —— VB 的 WinForms 支持，本仓库零 VB
+      * Microsoft.DiaSymReader.Native.amd64 —— 原生 PDB 读取器。托管的栈回溯走
+        System.Reflection.Metadata（portable PDB），这个原生库只在读 Windows 格式 PDB
+        时才用；本仓库不发布 PDB，缺了它不会抛异常，最多少一层符号信息
+
+    **不能**顺手删的（都实测有引用，删了会起不来）：
+      * System.Drawing.dll —— DirectWriteForwarder / System.Printing 引用它
+      * System.Drawing.Primitives.dll —— System.ComponentModel.TypeConverter 引用它
+
+    注意：deps.json 里仍然会列出这些条目，但自包含宿主只在真正加载时才解析它们，
+    启动路径不受影响（这一点由每次发布后的实跑验证覆盖）。
+  -->
+  <Target Name="FbTrimUnusedDesktopAssemblies" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_FbUnusedDesktopAssembly Include="@(ResolvedFileToPublish)"
+          Condition="'%(Filename)%(Extension)' == 'System.Windows.Forms.dll'
+                  or '%(Filename)%(Extension)' == 'System.Windows.Forms.Primitives.dll'
+                  or '%(Filename)%(Extension)' == 'System.Windows.Forms.Design.dll'
+                  or '%(Filename)%(Extension)' == 'System.Windows.Forms.Design.Editors.dll'
+                  or '%(Filename)%(Extension)' == 'WindowsFormsIntegration.dll'
+                  or '%(Filename)%(Extension)' == 'System.Drawing.Common.dll'
+                  or '%(Filename)%(Extension)' == 'System.Drawing.Design.dll'
+                  or '%(Filename)%(Extension)' == 'PresentationFramework-SystemDrawing.dll'
+                  or '%(Filename)%(Extension)' == 'Microsoft.VisualBasic.Forms.dll'
+                  or '%(Filename)%(Extension)' == 'Microsoft.DiaSymReader.Native.amd64.dll'" />
+      <ResolvedFileToPublish Remove="@(_FbUnusedDesktopAssembly)" />
+    </ItemGroup>
+    <Message Importance="normal"
+             Text="FbTrim: 排除 $(_FbUnusedDesktopAssembly->Count()) 个未使用的桌面运行时程序集（WinForms / Drawing.Common / DiaSymReader）" />
+  </Target>
 
 </Project>
