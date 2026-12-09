@@ -422,188 +422,79 @@
                  待发=胶囊（表面色底 + 文字色字 + 下载箭头）；松手后宽度/高度弹簧收缩成 58×58 圆，
                  文字淡出、外圈进度环顺时针走满；满圈后圆体转成功色、箭头下沉淡出、一笔画出白勾；
                  停约 1.2 秒由 VM 复位状态，尺寸弹簧舒展回胶囊。 -->
+            <!-- 「进度下载」清理按钮（T38）。实现方式刻意做成"三图层 + Visibility 切换"：
+                 待机胶囊 / 清理中(圆+环) / 完成(绿圆+勾) 各自独立、由 DataTrigger 切 Visibility。
+                 Visibility 没有本地值，Setter 必定生效 —— 之前用 Width/CornerRadius/Opacity 动画
+                 去变形同一个元素，反复被"本地值优先级"和"动画截断"坑到（用户三次反馈没动画）。 -->
             <Style x:Key="DownloadRingButton" TargetType="Button">
                 <Setter Property="Width" Value="144" />
                 <Setter Property="Height" Value="52" />
                 <Setter Property="Cursor" Value="Hand" />
-                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Setter Property="FontSize" Value="15" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                                <Grid.RenderTransform>
-                                    <TransformGroup>
-                                        <ScaleTransform />
-                                    </TransformGroup>
-                                </Grid.RenderTransform>
-                                <Border x:Name="Bd" CornerRadius="26" Background="{DynamicResource ChipBrush}"
-                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" />
-                                <!-- 成功态底色（满圈后淡入） -->
-                                <!-- T38：收缩成圆时的底板用 Ellipse（天然是圆）。
-                                     ⚠ 不要试图动画 Border.CornerRadius：ObjectAnimationUsingKeyFrames 的
-                                     Value="29" 会被当成 double，运行期抛 AnimationException 直接崩进程。 -->
-                                <Ellipse x:Name="CircleFill" Opacity="0" Fill="{DynamicResource ChipBrush}"
-                                         Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1"
-                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
-                                <Ellipse x:Name="OkCircle" Opacity="0" Fill="{DynamicResource SuccessBrush}"
-                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                            <Grid>
+                                <!-- ① 待机：胶囊 + 文字 -->
+                                <Border x:Name="IdleCapsule" CornerRadius="26" Background="{DynamicResource ChipBrush}"
+                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
 
-                                <!-- 进度环：尺寸 54 **小于**按钮圆 58，完全落在圆内 —— 之前取 76/66 超出圆外，
-                                     那才是"环看起来形状不对"的来源。 -->
-                                <controls:RingArc x:Name="Ring" Width="54" Height="54" Progress="0" Thickness="3"
-                                                  Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  TrackBrush="{DynamicResource ControlBorderBrush}"
-                                                  ProgressBrush="{DynamicResource AccentBrush}">
-                                    <controls:RingArc.RenderTransform>
-                                        <TransformGroup>
-                                            <ScaleTransform ScaleX="0.84" ScaleY="0.84" />
-                                        </TransformGroup>
-                                    </controls:RingArc.RenderTransform>
-                                </controls:RingArc>
-                                <!-- 待发内容：只有文字（T38 按用户要求去掉下载箭头图标） -->
-                                <StackPanel x:Name="IdleRow" Orientation="Horizontal"
-                                            HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <ContentPresenter VerticalAlignment="Center" />
-                                </StackPanel>
-                                <!-- 环中心的箭头已按用户要求去掉：加载时只留进度环与数字 -->
-                                <!-- 对勾（一笔画） -->
-                                <Path x:Name="CheckMark" Stretch="Uniform" Width="22" Height="22" Opacity="0"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                      StrokeDashArray="26" StrokeDashOffset="26" Data="M2,11 L8,17 L20,5" />
+                                <!-- ② 清理中：圆形底板 + 进度环（居中于按钮，58×58 落在胶囊中央） -->
+                                <Grid x:Name="BusyCircle" Width="58" Height="58" Opacity="0" Visibility="Collapsed"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Ellipse Fill="{DynamicResource ChipBrush}"
+                                             Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1" />
+                                    <controls:RingArc x:Name="Ring" Progress="0" Thickness="3" Margin="2"
+                                                      TrackBrush="{DynamicResource ControlBorderBrush}"
+                                                      ProgressBrush="{DynamicResource AccentBrush}" />
+                                </Grid>
+
+                                <!-- ③ 完成：绿色圆 + 白色对勾 -->
+                                <Grid x:Name="DoneCircle" Width="58" Height="58" Opacity="0" Visibility="Collapsed"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Ellipse Fill="{DynamicResource SuccessBrush}" />
+                                    <Path x:Name="CheckMark" Stretch="Uniform" Width="24" Height="24"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Stroke="White" StrokeThickness="2.6" StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Data="M2,11 L8,17 L20,5" />
+                                </Grid>
                             </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                    <Setter TargetName="IdleCapsule" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                                 </Trigger>
-                                <Trigger Property="IsPressed" Value="True">
-                                    <Trigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="Root"
-                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
-                                                                 To="0.94" Duration="0:0:0.1" />
-                                                <DoubleAnimation Storyboard.TargetName="Root"
-                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
-                                                                 To="0.94" Duration="0:0:0.1" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </Trigger.EnterActions>
-                                </Trigger>
-                                <!-- 清理中：收成圆 + 环走满。
-                                     ⚠ 这里所有"状态会变"的属性都必须用**动画**改，不能用 Setter ——
-                                     模板里 Bd/OkFill 的 CornerRadius、OkFill/CheckMark 的 Opacity 都是
-                                     **内联本地值**，而 Setter 的优先级低于本地值，写了也不生效
-                                     （这正是"按钮收成圆后仍是圆角方形"的原因）。 -->
-                                <DataTrigger Binding="{Binding IsCleaning}" Value="True">
-                                    <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
-                                    <DataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <!-- 胶囊底 → 圆形底交叉淡入（Bd 是胶囊，CircleFill 是 Ellipse 圆形） -->
-                                                <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.26" />
-                                                <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.26" />
-                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
-                                                                 From="0" To="1" Duration="0:0:0.26" BeginTime="0:0:0.42" />
-                                                <DoubleAnimation Storyboard.TargetName="Ring"
-                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
-                                                                 From="0.84" To="1" Duration="0:0:0.48" BeginTime="0:0:0.42" />
-                                                <DoubleAnimation Storyboard.TargetName="Ring"
-                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
-                                                                 From="0.84" To="1" Duration="0:0:0.48" BeginTime="0:0:0.42" />
-                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Progress"
-                                                                 From="0" To="1" Duration="0:0:0.82" BeginTime="0:0:0.55" />                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.58">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="58" Duration="0:0:0.58">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <!-- 底板圆角同步到 29（= 58/2），否则 58 的方形配 26 圆角就是"圆角方形" -->
-                                                <!-- 环等按钮基本收完再入场（0.42s），并从小放大 -->
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                </DataTrigger>
-                                <!-- 完成：圆体转成功色 + 对勾一笔画。
-                                     同样全部走动画（本地值优先级高于 Setter，见上面的说明）。 -->
-                                <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
-                                    <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
-                                    <DataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.3" />
-                                                <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.3" />
-                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.2" />
-                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="58" Duration="0:0:0.2" />
-                                                <!-- 成功色淡入 + 环退场 -->
-                                                <DoubleAnimation Storyboard.TargetName="OkCircle" Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.3" />
-                                                <!-- 白勾一笔画：dashoffset 26 → 0 -->
-                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.14" />
-                                                <DoubleAnimation Storyboard.TargetName="CheckMark"
-                                                                 Storyboard.TargetProperty="StrokeDashOffset"
-                                                                 To="0" Duration="0:0:0.32" BeginTime="0:0:0.06">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <CubicEase EasingMode="EaseOut" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                </DataTrigger>
-<!-- T38：弹回胶囊的动作由"进入待机态（IsCleaning 与 CleanJustFinished 皆 false）"触发，
-                                     不用 ExitActions —— 否则完成态停留期内点第二次（2→1）会同时触发退出动作，
-                                     把宽度拉回胶囊，看起来就是"第二次点不播动画"。 -->
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsCleaning}" Value="False" />
-                                        <Condition Binding="{Binding CleanJustFinished}" Value="False" />
-                                    </MultiDataTrigger.Conditions>
-                                    <MultiDataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <!-- 各层复位：胶囊底回来、圆形底/成功圆/对勾淡出、尺寸弹回胶囊 -->
-                                                <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.3" BeginTime="0:0:0.25" />
-                                                <DoubleAnimation Storyboard.TargetName="CircleFill" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.28" />
-                                                <DoubleAnimation Storyboard.TargetName="OkCircle" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.28" />
-                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.2" />
-                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.18" />
-                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="144" Duration="0:0:0.58">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="52" Duration="0:0:0.58">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </MultiDataTrigger.EnterActions>
-                                </MultiDataTrigger>
                                 <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.55" />
+                                    <Setter Property="Opacity" Value="0.6" />
                                 </Trigger>
+
+                                <!-- 清理中：换到圆形 + 环走满 -->
+                                <DataTrigger Binding="{Binding IsCleaning}" Value="True">
+                                    <Setter TargetName="IdleCapsule" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="BusyCircle" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="BusyCircle" Property="Opacity" Value="1" />
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Progress"
+                                                                 From="0" To="1" Duration="0:0:1.1" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                </DataTrigger>
+
+                                <!-- 完成：绿色圆 + 对勾 -->
+                                <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
+                                    <Setter TargetName="IdleCapsule" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="BusyCircle" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="DoneCircle" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="DoneCircle" Property="Opacity" Value="1" />
+                                </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
