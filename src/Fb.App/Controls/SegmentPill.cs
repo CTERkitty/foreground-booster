@@ -33,10 +33,11 @@ public static class SegmentPill
     public const int SlideMs = 500;
 
     /// <summary>
-    /// 胶囊左右各留的内缩（DIP）。让「蓝色选中胶囊」与「浅灰悬停胶囊」之间、以及胶囊与容器
-    /// 边缘之间都留出可见间隙（用户 2026-12-09 要求"两个胶囊之间应该留有边距"）。
+    /// 相邻胶囊之间的半间距（DIP）。**只作用在胶囊与胶囊之间**：首段贴左、末段贴右，
+    /// 所以胶囊与容器边缘的留白始终等于容器自身的 Padding（用户 2026-12-09 要求
+    /// "左右留空和上下对齐"——上一版一刀切左右各缩 4px，边缘段总边距就成了 8px，比上下宽)。
     /// </summary>
-    private const double PillInset = 4.0;
+    private const double PillGap = 4.0;
 
     private static readonly DependencyProperty TranslateXProperty = TranslateTransform.XProperty;
 
@@ -45,6 +46,16 @@ public static class SegmentPill
         bar.ActualWidth
         - bar.Padding.Left - bar.Padding.Right
         - bar.BorderThickness.Left - bar.BorderThickness.Right;
+
+    /// <summary>算出某一段上胶囊的左边距与宽度：首段/末段贴容器边，中间段两侧各让 <see cref="PillGap"/>。</summary>
+    private static (double Left, double Width) PillBox(double segWidth, int index, int segmentCount)
+    {
+        var isFirst = index <= 0;
+        var isLast = index >= segmentCount - 1;
+        var left = (segWidth * index) + (isFirst ? 0.0 : PillGap);
+        var right = (segWidth * (index + 1)) - (isLast ? 0.0 : PillGap);
+        return (left, Math.Max(1.0, right - left));
+    }
 
     /// <summary>
     /// 按当前选中项重算滑块的位置与宽度。
@@ -64,11 +75,10 @@ public static class SegmentPill
         }
 
         var segWidth = inner / segmentCount;
-        var pillWidth = Math.Max(1.0, segWidth - (PillInset * 2));
-        pill.Width = pillWidth;
-
         var index = Math.Clamp(SelectedIndex(bar, segmentCount), 0, segmentCount - 1);
-        var targetX = (segWidth * index) + PillInset;
+        var (left, width) = PillBox(segWidth, index, segmentCount);
+        pill.Width = width;
+        var targetX = left;
 
         if (!animate)
         {
@@ -121,10 +131,11 @@ public static class SegmentPill
         }
 
         var index = Math.Clamp((int)Math.Floor(relative / segWidth), 0, segmentCount - 1);
-        hoverPill.Width = Math.Max(1.0, segWidth - (PillInset * 2));
+        var (left, width) = PillBox(segWidth, index, segmentCount);
+        hoverPill.Width = width;
         hoverPill.Visibility = Visibility.Visible;
         shift.BeginAnimation(TranslateXProperty, null);
-        shift.X = (segWidth * index) + PillInset;
+        shift.X = left;
     }
 
     /// <summary>在容器里的等分网格中找出当前选中的段索引；一个都没选中时回落到 0。</summary>
