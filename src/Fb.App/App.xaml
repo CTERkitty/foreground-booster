@@ -433,7 +433,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Grid RenderTransformOrigin="0.5,0.5">
+                            <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
                                 <Grid.RenderTransform>
                                     <TransformGroup>
                                         <ScaleTransform />
@@ -474,10 +474,10 @@
                                     <Trigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="Bd"
+                                                <DoubleAnimation Storyboard.TargetName="Root"
                                                                  Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
                                                                  To="0.94" Duration="0:0:0.1" />
-                                                <DoubleAnimation Storyboard.TargetName="Bd"
+                                                <DoubleAnimation Storyboard.TargetName="Root"
                                                                  Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
                                                                  To="0.94" Duration="0:0:0.1" />
                                             </Storyboard>
