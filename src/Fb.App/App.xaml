@@ -445,7 +445,7 @@
                                 </Border>
 
                                 <!-- ② 清理中：圆形底板 + 进度环（居中于按钮，58×58 落在胶囊中央） -->
-                                <Grid x:Name="BusyCircle" Width="58" Height="58" Opacity="0" Visibility="Collapsed"
+                                <Grid x:Name="BusyCircle" Width="48" Height="48" Opacity="0" Visibility="Collapsed"
                                       HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Ellipse Fill="{DynamicResource ChipBrush}"
                                              Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1" />
@@ -455,10 +455,10 @@
                                 </Grid>
 
                                 <!-- ③ 完成：绿色圆 + 白色对勾 -->
-                                <Grid x:Name="DoneCircle" Width="58" Height="58" Opacity="0" Visibility="Collapsed"
+                                <Grid x:Name="DoneCircle" Width="48" Height="48" Opacity="0" Visibility="Collapsed"
                                       HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Ellipse Fill="{DynamicResource SuccessBrush}" />
-                                    <Path x:Name="CheckMark" Stretch="Uniform" Width="24" Height="24"
+                                    <Path x:Name="CheckMark" Stretch="Uniform" Width="20" Height="20"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"
                                           Stroke="White" StrokeThickness="2.6" StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round" StrokeLineJoin="Round"
