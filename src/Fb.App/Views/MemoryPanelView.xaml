@@ -14,139 +14,111 @@
                  T38：两张卡片合并为一张，内部左右两栏、不画分隔线（用户要求"不要有明显分界线"）。
                  右侧保留原有的三列数字布局，只把进度条换成液体胶囊（去掉模板的顶部镜面高光）。 -->
             <Border Style="{StaticResource Card}">
-                <!-- T38：内容整体垂直居中；两栏之间留更大的间隔（用户要求） -->
+                <!-- T38：两栏 3:7。左栏「文字在上、按钮在下」，右栏「数字在上、液体胶囊在下」；
+                     Row1 的高度由液体胶囊（86）决定，按钮在其中垂直居中 —— 两个胶囊因此中心齐平。 -->
                 <Grid VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
-                        <!-- T38：3:7 —— 手动清理占 3，系统内存占 7（用户要求） -->
                         <ColumnDefinition Width="3*" />
                         <ColumnDefinition Width="7*" />
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                    <!-- ── 左：手动清理（T38 精简 + 内容居中；标题已去掉） ── -->
-                    <StackPanel Grid.Column="0" Margin="0,0,72,0"
-                                HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <!-- 进度下载按钮：胶囊 → 收圆走满进度环 → 对勾 → 舒展回胶囊 -->
-                        <Button x:Name="CleanButton" HorizontalAlignment="Center"
-                                Style="{StaticResource DownloadRingButton}"
-                                Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
+                    <!-- 左·上：状态文字（清理期间显示"正在清理…"） -->
+                    <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,0,72,14"
+                               Text="{Binding CleanStatusText}" TextAlignment="Center" VerticalAlignment="Bottom"
+                               FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
 
-                        <!-- T38：清理期间按钮本身收成了圆、文字藏在里面看不到，所以在这里补一行
-                             "正在清理…"的过程提示（用户要求能看见它在干活）。 -->
-                        <TextBlock Text="{Binding CleanButtonText}" HorizontalAlignment="Center"
-                                   Margin="0,10,0,0" FontSize="13"
-                                   Foreground="{DynamicResource AccentBrush}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsCleaning}" Value="True">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                    <!-- 左·下：清理按钮（垂直居中于 Row1 → 与右侧液体胶囊中心齐平） -->
+                    <Button x:Name="CleanButton" Grid.Row="1" Grid.Column="0"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Style="{StaticResource DownloadRingButton}"
+                            Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
 
-                        <!-- T38：只保留一句人话的结果（"已回收工作集：xxx MB"）。
-                             原来那一整块技术细节（候选/修剪/跳过数、耗时、口径、工作集/待命页解释）
-                             用户看不懂也不需要，已按要求移除（数据仍进日志与历史记录）。 -->
-                        <TextBlock Text="{Binding ResultHeadline}" FontSize="15" FontWeight="SemiBold"
-                                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
-                    </StackPanel>
+                    <!-- 右·上：三列数字 -->
+                    <Grid Grid.Row="0" Grid.Column="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                            <TextBlock Text="可用" Style="{StaticResource DimText}" Margin="0,0,0,4" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding AvailText}" Style="{StaticResource BigValue}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                            <TextBlock Text="已用" Style="{StaticResource DimText}" Margin="0,0,0,4" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding UsedText}" Style="{StaticResource BigValue}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                            <TextBlock Text="使用率" Style="{StaticResource DimText}" Margin="0,0,0,4" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding PercentText}" Style="{StaticResource BigValue}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
 
-                    <!-- ── 右：系统内存（标题已去掉；三列数字居中，胶囊与数字平齐） ── -->
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
-                                <TextBlock Text="可用" Style="{StaticResource DimText}" Margin="0,0,0,4"
-                                           HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding AvailText}" Style="{StaticResource BigValue}"
-                                           HorizontalAlignment="Center" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
-                                <TextBlock Text="已用" Style="{StaticResource DimText}" Margin="0,0,0,4"
-                                           HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding UsedText}" Style="{StaticResource BigValue}"
-                                           HorizontalAlignment="Center" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
-                                <TextBlock Text="使用率" Style="{StaticResource DimText}" Margin="0,0,0,4"
-                                           HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding PercentText}" Style="{StaticResource BigValue}"
-                                           HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Grid>
+                    <!-- 右·下：液体进度胶囊（宽度与上方三列数字平齐；无顶部镜面高光） -->
+                    <Grid Grid.Row="1" Grid.Column="1" x:Name="TankHost" Height="86"
+                          HorizontalAlignment="Stretch" SizeChanged="OnTankSizeChanged">
+                        <Border CornerRadius="43" Background="{DynamicResource CardAltBrush}"
+                                BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
+                            <Border.Clip>
+                                <RectangleGeometry x:Name="TankClip" Rect="0,0,214,86" RadiusX="43" RadiusY="43" />
+                            </Border.Clip>
+                            <Grid>
+                                <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#5C9BFF" Offset="0" />
+                                            <GradientStop Color="#123C7A" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid>
+                                        <Canvas Height="22" VerticalAlignment="Top" IsHitTestVisible="False">
+                                            <Path x:Name="WaveBack" Fill="#7CC8FF" Opacity="0.78">
+                                                <Path.RenderTransform>
+                                                    <TranslateTransform x:Name="WaveBackShift" />
+                                                </Path.RenderTransform>
+                                            </Path>
+                                            <Path x:Name="WaveFront" Fill="#4C8DFF">
+                                                <Path.RenderTransform>
+                                                    <TranslateTransform x:Name="WaveFrontShift" />
+                                                </Path.RenderTransform>
+                                            </Path>
+                                        </Canvas>
+                                        <Canvas x:Name="BubbleLayer" IsHitTestVisible="False" />
+                                    </Grid>
+                                </Border>
+                                <Border CornerRadius="43" IsHitTestVisible="False">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#26000000" Offset="0" />
+                                            <GradientStop Color="#00000000" Offset="0.18" />
+                                            <GradientStop Color="#00000000" Offset="0.82" />
+                                            <GradientStop Color="#16000000" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                            </Grid>
+                        </Border>
 
-                        <!-- 液体进度胶囊：宽度与上方三列数字**平齐**（T38 用户要求），高度固定 86。
-                             按用户要求**去掉顶层镜面高光**。 -->
-                        <Grid x:Name="TankHost" Height="86" HorizontalAlignment="Stretch" Margin="0,18,0,0"
-                              SizeChanged="OnTankSizeChanged">
-                            <Border CornerRadius="43" Background="{DynamicResource CardAltBrush}"
-                                    BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
-                                <Border.Clip>
-                                    <RectangleGeometry x:Name="TankClip" Rect="0,0,214,86" RadiusX="43" RadiusY="43" />
-                                </Border.Clip>
-                                <Grid>
-                                    <!-- 水位：上浅下深的竖向渐变 -->
-                                    <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Color="#5C9BFF" Offset="0" />
-                                                <GradientStop Color="#123C7A" Offset="1" />
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                        <Grid>
-                                            <!-- 波浪：后浪偏浅蓝、前浪取主色，两条相位错开反向流动 -->
-                                            <Canvas Height="22" VerticalAlignment="Top" IsHitTestVisible="False">
-                                                <Path x:Name="WaveBack" Fill="#7CC8FF" Opacity="0.78">
-                                                    <Path.RenderTransform>
-                                                        <TranslateTransform x:Name="WaveBackShift" />
-                                                    </Path.RenderTransform>
-                                                </Path>
-                                                <Path x:Name="WaveFront" Fill="#4C8DFF">
-                                                    <Path.RenderTransform>
-                                                        <TranslateTransform x:Name="WaveFrontShift" />
-                                                    </Path.RenderTransform>
-                                                </Path>
-                                            </Canvas>
-                                            <!-- 气泡：由 code-behind 生成，随水位上浮 -->
-                                            <Canvas x:Name="BubbleLayer" IsHitTestVisible="False" />
-                                        </Grid>
-                                    </Border>
-                                    <!-- 内凹影（模板 lp-tank 的 inset 阴影，用内侧渐变近似） -->
-                                    <Border CornerRadius="43" IsHitTestVisible="False">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Color="#26000000" Offset="0" />
-                                                <GradientStop Color="#00000000" Offset="0.18" />
-                                                <GradientStop Color="#00000000" Offset="0.82" />
-                                                <GradientStop Color="#16000000" Offset="1" />
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                    </Border>
-                                </Grid>
-                            </Border>
-
-                            <!-- 双层数字：底层主题色字，上层白字按水位高度裁切 → 漫过水面反白 -->
+                        <TextBlock Text="{Binding PercentText}" FontSize="26" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}"
+                                ClipToBounds="True" IsHitTestVisible="False">
                             <TextBlock Text="{Binding PercentText}" FontSize="26" FontWeight="Bold"
-                                       Foreground="{DynamicResource TextBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}"
-                                    ClipToBounds="True" IsHitTestVisible="False">
-                                <TextBlock Text="{Binding PercentText}" FontSize="26" FontWeight="Bold"
-                                           Foreground="White" Height="86" TextAlignment="Center"
-                                           HorizontalAlignment="Stretch" VerticalAlignment="Bottom" />
-                            </Border>
-                        </Grid>
+                                       Foreground="White" Height="86" TextAlignment="Center"
+                                       HorizontalAlignment="Stretch" VerticalAlignment="Bottom" />
+                        </Border>
+                    </Grid>
 
-                        <TextBlock Text="{Binding SampleNote}" Foreground="{DynamicResource WarnBrush}" FontSize="13"
-                                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
-                    </StackPanel>
+                    <!-- 底部：采样提示（跨两列） -->
+                    <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                               Text="{Binding SampleNote}" Foreground="{DynamicResource WarnBrush}" FontSize="13"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
                 </Grid>
             </Border>
             <!-- T38：频繁手动清理提醒从内存卡片里移出来，独立成一块放在第一张卡片下面

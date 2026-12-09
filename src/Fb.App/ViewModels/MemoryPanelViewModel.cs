@@ -36,7 +36,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
     private bool _cleaning;
     private string _cleanButtonText = "立即清理";
     private bool _cleanJustFinished;
-    private string _resultHeadline = "还没有清理记录。点上面的按钮会立刻清理一次（不受「您正在使用电脑」限制）。";
+    private string _resultHeadline = "还没有清理记录，点一下按钮立即清理。";
     private string _resultDetail = string.Empty;
     private string _skipCountsText = string.Empty;
     private string _cooldownText = string.Empty;
@@ -408,8 +408,20 @@ public sealed class MemoryPanelViewModel : ObservableObject
     public string ResultHeadline
     {
         get => _resultHeadline;
-        private set => SetProperty(ref _resultHeadline, value);
+        private set
+        {
+            if (SetProperty(ref _resultHeadline, value))
+            {
+                OnPropertyChanged(nameof(CleanStatusText));
+            }
+        }
     }
+
+    /// <summary>
+    /// 清理区那一行文字（T38）：清理期间显示「正在清理…」，其余时间显示结果/引导语。
+    /// 之前是按钮下方单独一行提示，现在按钮移到了文字下方，两者并成同一行更紧凑。
+    /// </summary>
+    public string CleanStatusText => _cleaning ? "正在清理…" : _resultHeadline;
 
     public string ResultDetail
     {
@@ -446,6 +458,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
         _cleaning = true;
         CleanButtonText = "正在清理…";
         OnPropertyChanged(nameof(IsCleaning));
+            OnPropertyChanged(nameof(CleanStatusText));
         CleanNowCommand.RaiseCanExecuteChanged();
         try
         {
@@ -468,6 +481,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
             _cleaning = false;
             CleanButtonText = "立即清理";
             OnPropertyChanged(nameof(IsCleaning));
+            OnPropertyChanged(nameof(CleanStatusText));
             CleanNowCommand.RaiseCanExecuteChanged();
             RefreshAutoState();
             // T38：成功后让按钮停在"满圈 + 对勾"约 1.2 秒（模板 1.18s），然后自动舒展回胶囊。
