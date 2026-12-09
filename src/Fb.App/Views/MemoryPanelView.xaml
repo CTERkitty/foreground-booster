@@ -30,6 +30,23 @@
                                 Style="{StaticResource DownloadRingButton}"
                                 Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
 
+                        <!-- T38：清理期间按钮本身收成了圆、文字藏在里面看不到，所以在这里补一行
+                             "正在清理…"的过程提示（用户要求能看见它在干活）。 -->
+                        <TextBlock Text="{Binding CleanButtonText}" HorizontalAlignment="Center"
+                                   Margin="0,10,0,0" FontSize="13"
+                                   Foreground="{DynamicResource AccentBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCleaning}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
                         <!-- T38：只保留一句人话的结果（"已回收工作集：xxx MB"）。
                              原来那一整块技术细节（候选/修剪/跳过数、耗时、口径、工作集/待命页解释）
                              用户看不懂也不需要，已按要求移除（数据仍进日志与历史记录）。 -->
@@ -133,9 +150,11 @@
                 </Grid>
             </Border>
             <!-- T38：频繁手动清理提醒从内存卡片里移出来，独立成一块放在第一张卡片下面
-                 （用户要求：单独一行，但不放到整个页面最下面）。 -->
+                 （用户要求：单独一行，但不放到整个页面最下面）。
+                 边距与卡片同一节奏：上间距来自上一张卡片的下边距，自己只出下边距——
+                 否则上 32 / 下 0，看起来像"贴在下一张卡片上"。 -->
             <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,16,0,0"
+                    BorderThickness="1" CornerRadius="20" Padding="16,14" Margin="0,0,0,16"
                     Visibility="{Binding FrequentCleanReminder, Converter={StaticResource EmptyToCollapsed}}">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}"
