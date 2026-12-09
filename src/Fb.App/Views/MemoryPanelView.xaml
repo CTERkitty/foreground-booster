@@ -35,18 +35,6 @@
                              用户看不懂也不需要，已按要求移除（数据仍进日志与历史记录）。 -->
                         <TextBlock Text="{Binding ResultHeadline}" FontSize="15" FontWeight="SemiBold"
                                    TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
-
-                        <!-- T13 频繁手动清理提醒：文案为空时整块 Collapsed（不占版面、不常驻）。 -->
-                        <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0"
-                                Visibility="{Binding FrequentCleanReminder, Converter={StaticResource EmptyToCollapsed}}">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}"
-                                         VerticalAlignment="Top" Margin="0,5,10,0" />
-                                <TextBlock Text="{Binding FrequentCleanReminder}" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
 
                     <!-- ── 右：系统内存（标题已去掉；三列数字居中，胶囊与数字平齐） ── -->
@@ -143,6 +131,18 @@
                                    TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
                     </StackPanel>
                 </Grid>
+            </Border>
+            <!-- T38：频繁手动清理提醒从内存卡片里移出来，独立成一块放在第一张卡片下面
+                 （用户要求：单独一行，但不放到整个页面最下面）。 -->
+            <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,16,0,0"
+                    Visibility="{Binding FrequentCleanReminder, Converter={StaticResource EmptyToCollapsed}}">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}"
+                             VerticalAlignment="Top" Margin="0,5,10,0" />
+                    <TextBlock Text="{Binding FrequentCleanReminder}" FontWeight="SemiBold"
+                               Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" />
+                </StackPanel>
             </Border>
 
             <!-- ================= 自动清理 ================= -->
