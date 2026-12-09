@@ -21,9 +21,9 @@
     <AssemblyTitle>前台增效器</AssemblyTitle>
     <!-- 版本号唯一来源：改这里就够。UI 的「关于」、启动日志、命令行版本输出全部读它，
          不再各自写死（历史上出现过日志 0.5.0 / 命令行 0.2.0-t2-interop / csproj 0.5.0 三处不一致）。 -->
-    <Version>1.2.30</Version>
-    <AssemblyVersion>1.2.30.0</AssemblyVersion>
-    <FileVersion>1.2.30.0</FileVersion>
+    <Version>1.2.31</Version>
+    <AssemblyVersion>1.2.31.0</AssemblyVersion>
+    <FileVersion>1.2.31.0</FileVersion>
     <Description>前台应用资源优先 + 内存清理 + 电源计划管理，所有改动可一键恢复</Description>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- 这个 WinForms 分析器（WFAC010）要求把高 DPI 设置从 manifest 挪到

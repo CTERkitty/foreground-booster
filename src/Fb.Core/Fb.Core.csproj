@@ -9,8 +9,8 @@
     <LangVersion>latest</LangVersion>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- 与 GUI / CLI 同版本号，避免程序集版本与产品版本漂移。 -->
-    <Version>1.2.30</Version>
-    <FileVersion>1.2.30.0</FileVersion>
+    <Version>1.2.31</Version>
+    <FileVersion>1.2.31.0</FileVersion>
   </PropertyGroup>
 
 </Project>
