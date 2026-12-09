@@ -10,12 +10,14 @@
             <!-- ================= 主开关 + 档位 ================= -->
             <Border Style="{StaticResource Card}" Padding="26,24">
                 <StackPanel>
-                    <!-- 620×76 胶囊开关：居中对齐。档位提示在胶囊内部（副文字），不再另起三行 -->
+                    <!-- 620×76 胶囊开关：居中对齐。档位提示在胶囊内部（副文字），不再另起三行。
+                         T34：Content 改绑 ButtonLabel —— 忙碌时显示「正在开启…」等过程文字，
+                         否则 BusyText 只赋值不显示，用户会以为点了没反应。 -->
                     <Button Style="{StaticResource CapsuleToggle}"
                             Width="620"
                             HorizontalAlignment="Center"
                             Command="{Binding ToggleCommand}"
-                            Content="{Binding PowerButtonText}"
+                            Content="{Binding ButtonLabel}"
                             ToolTip="点击切换：开启后压制/提升前台进程，关闭时恢复所有改动" />
 
                     <!-- 档位分段：紧跟按钮下方，和按钮同宽 -->
@@ -39,21 +41,8 @@
                                HorizontalAlignment="Center" TextAlignment="Center"
                                Visibility="{Binding TierHint, Converter={StaticResource EmptyToCollapsed}}" />
 
-                    <!-- 启动冷却期提示：主按钮写着「准备中 · N 秒」时，独占一行说明为什么点不动 -->
-                    <TextBlock Text="{Binding InitializingText}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AccentBrush}" Margin="0,16,0,0"
-                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsInitializing}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <!-- T34：启动冷却期的秒数提示已移除——按钮这段期间保持可点，点了会排队到冷却结束
+                         并显示流光过场动画（见 MainViewModel.ToggleAsync），不再需要一行说明文字。 -->
 
                     <!-- 状态提示：最近一次操作结果/失败原因。空的时候整行不占位，否则卡片下半截留白过多 -->
                     <TextBlock Text="{Binding StatusText}" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0"

@@ -1,6 +1,7 @@
 <Application x:Class="Fb.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Fb.App.Controls"
              xmlns:conv="clr-namespace:Fb.App.Converters">
     <Application.Resources>
         <ResourceDictionary>
@@ -257,12 +258,36 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Grid>
+                            <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
+                                <!-- T34：按下反馈（下沉 1.5 + 缩 0.975，照设计模板的 :active）。
+                                     用属性路径动画而不是 Setter：TransformGroup 里的子变换不在模板的
+                                     NameScope 里，Setter TargetName 找不到它们（MC4111），
+                                     Storyboard 的 (UIElement.RenderTransform).(TransformGroup.Children)[i]
+                                     路径可以准确定位。 -->
+                                <Grid.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform />
+                                        <TranslateTransform />
+                                    </TransformGroup>
+                                </Grid.RenderTransform>
                                 <Border x:Name="Capsule" CornerRadius="38" Background="{TemplateBinding Background}"
                                         BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="2"
                                         Effect="{DynamicResource ShadowCapsuleEffect}">
                                 </Border>
+                                <!-- T34：切边流光层。只画 3 DIP 宽的边环（不在按钮内部铺整块光），
+                                     几何填充自带抗锯齿，且刻意不用 Effect（分层窗口软件渲染下常驻模糊太贵）。 -->
+                                <controls:CapsuleShimmer x:Name="Shimmer"
+                                                         LightBrush="{DynamicResource CapsuleShimmerBrush}" />
                                 <Border x:Name="Hover" CornerRadius="38" Background="{DynamicResource HoverOverlayBrush}" Visibility="Collapsed" />
+                                <!-- T34：底部内高光（WPF 没有 inset shadow，用"只在下半部有 alpha"的线性渐变近似） -->
+                                <Border x:Name="Hi" CornerRadius="36" Margin="2" IsHitTestVisible="False" Opacity="0.65">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#00FFFFFF" Offset="0.55" />
+                                            <GradientStop Color="#24FFFFFF" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
                                 <Grid x:Name="Knob" Width="60" Height="60"
                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0">
                                     <Grid.RenderTransform>
@@ -279,16 +304,85 @@
                                                   Margin="80,0,80,0" />
                             </Grid>
                             <ControlTemplate.Triggers>
+                                <!-- T34：常驻流光。DesiredFrameRate=30 是刻意的：按钮一直在窗口里，
+                                     60fps 全速重绘几何对"空闲 CPU"没有收益，30fps 在视觉上已经连贯。 -->
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <!-- T34：楔形**匀速**转一圈（6s）。设计模板原本是 15/35/65/85%
+                                                 的间歇节奏（转 90° → 停 → 转 180° → 停），在 620×76 的大按钮上
+                                                 那两个停顿被看成"卡住一下"，用户明确要求连贯，故改为连续旋转。 -->
+                                            <DoubleAnimation Storyboard.TargetName="Shimmer"
+                                                             Storyboard.TargetProperty="SweepAngle"
+                                                             From="0" To="360" Duration="0:0:6"
+                                                             RepeatBehavior="Forever"
+                                                             Timeline.DesiredFrameRate="30" />
+                                            <DoubleAnimation Storyboard.TargetName="Shimmer"
+                                                             Storyboard.TargetProperty="SlideProgress"
+                                                             From="0" To="1" Duration="0:0:3"
+                                                             AutoReverse="True" RepeatBehavior="Forever"
+                                                             Timeline.DesiredFrameRate="30">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <QuadraticEase EasingMode="EaseInOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="Hover" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Hi" Property="Opacity" Value="1" />
                                 </Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter TargetName="Hover" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressOverlayBrush}" />
+                                    <!-- T34：按下下沉 + 微缩（设计模板 :active 的 translateY(1.5px) scale(.975)） -->
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Root"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="0.975" Duration="0:0:0.12" />
+                                                <DoubleAnimation Storyboard.TargetName="Root"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="0.975" Duration="0:0:0.12" />
+                                                <DoubleAnimation Storyboard.TargetName="Root"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)"
+                                                                 To="1.5" Duration="0:0:0.12" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                    <Trigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Root"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="1" Duration="0:0:0.18" />
+                                                <DoubleAnimation Storyboard.TargetName="Root"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="1" Duration="0:0:0.18" />
+                                                <DoubleAnimation Storyboard.TargetName="Root"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)"
+                                                                 To="0" Duration="0:0:0.18" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.ExitActions>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.5" />
+                                    <!-- T34：忙碌态（正在开启/关闭）不再整体降到 50% 透明——那看起来像"坏了"。
+                                         忙碌有专门的视觉：文字换成 BusyText + 流光加亮，见下面的 IsBusy 触发器。 -->
+                                    <Setter Property="Opacity" Value="1" />
                                 </Trigger>
+                                <!-- T34：忙碌/准备期间流光加亮，作为"过场动画"。启动冷却期与开关动作都落在这里。 -->
+                                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                    <Setter TargetName="Shimmer" Property="SweepOpacity" Value="1" />
+                                    <Setter TargetName="Shimmer" Property="PlateOpacity" Value="0.8" />
+                                </DataTrigger>
+                                <!-- T34：关闭引擎（正在恢复改动）期间**不跑流光**——用户明确要求。
+                                     IsActive=false 让光层整层零绘制，不只是看不见。 -->
+                                <DataTrigger Binding="{Binding IsShimmerHidden}" Value="True">
+                                    <Setter TargetName="Shimmer" Property="IsActive" Value="False" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsEngineOn}" Value="True">
                                     <Setter TargetName="Capsule" Property="Background" Value="{DynamicResource AccentGradient}" />
                                     <Setter TargetName="Capsule" Property="BorderBrush" Value="{DynamicResource CapsuleAccentBorderBrush}" />

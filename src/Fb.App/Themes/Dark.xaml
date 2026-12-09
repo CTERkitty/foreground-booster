@@ -108,6 +108,9 @@
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4A4D55" />
     <!-- 主开关胶囊选中态的描边（比 PrimaryButton 的 AccentBorderBrush 更亮一档） -->
     <SolidColorBrush x:Key="CapsuleAccentBorderBrush" Color="#6CB0FF" />
+    <!-- T34：主控胶囊切边流光的颜色（CapsuleShimmer 只调 alpha，颜色由这里给）。深色下用高亮白蓝，
+         在深底上够亮又不刺眼；浅色主题对应键取更冷的白。 -->
+    <SolidColorBrush x:Key="CapsuleShimmerBrush" Color="#BFE2FF" />
 
     <!-- ============================================================
          以下 15 个键是 T9 新增：把原先散落在 App.xaml / C# 里的、按深底调的

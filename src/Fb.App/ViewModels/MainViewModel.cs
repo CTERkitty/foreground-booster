@@ -76,7 +76,9 @@ public sealed class MainViewModel : ObservableObject
         Cpu = new CpuPanelViewModel(engine);
         Settings = new SettingsViewModel(engine, settings);
 
-        ToggleCommand = new RelayCommand(() => _ = ToggleAsync(!IsEngineOn, "main"), () => !_isBusy && _startupSecondsLeft <= 0);
+        // T34：启动冷却期内按钮不再禁用——点下去排队等冷却结束（见 ToggleAsync），
+        // 期间按钮显示流光过场动画。EngineHost 内部那道 startup-cooldown 安全校验保持原样。
+        ToggleCommand = new RelayCommand(() => _ = ToggleAsync(!IsEngineOn, "main"), () => !_isBusy);
         RestoreAllCommand = new RelayCommand(() => _ = RestoreAllAsync(), () => !_isBusy && IsEngineOn);
         Pause30Command = new RelayCommand(Pause30, () => IsEngineOn && !IsPaused);
         ResumeCommand = new RelayCommand(Resume, () => IsPaused);
@@ -131,10 +133,8 @@ public sealed class MainViewModel : ObservableObject
         // 降频后第一个 tick 可能落在奇数位，先主动采一次，避免启动后第一秒数字仍是"—"。
         Memory.Tick();
 
-        if (_startupSecondsLeft > 0)
-        {
-            _statusText = "正在初始化（约 " + _startupSecondsLeft + " 秒），开关还没到可点的时候。";
-        }
+        // T34：启动冷却期不再显示任何"还要等几秒"的提示。按钮保持可点，
+        // 点下去走排队（ToggleAsync 里等冷却结束再执行），期间显示流光过场动画。
 
         if (_onlyPids is { Count: > 0 })
         {
@@ -248,6 +248,15 @@ public sealed class MainViewModel : ObservableObject
 
     public bool IsBusy => _isBusy;
 
+    /// <summary>
+    /// 关闭引擎（正在恢复改动）期间为 true：主控胶囊的流光层据此整层停绘（T34，用户要求
+    /// "关闭的时候不用播放流水线动画"）。与 <see cref="IsBusy"/> 的区别是它**只覆盖关闭方向**——
+    /// 开启方向的过场动画保留。
+    /// </summary>
+    public bool IsShimmerHidden => _isClosing;
+
+    private bool _isClosing;
+
     // ------------------------------------------------------------------
     // 供 App / 托盘调用的小接口
     // ------------------------------------------------------------------
@@ -282,15 +291,36 @@ public sealed class MainViewModel : ObservableObject
     public string BusyText
     {
         get => _busyText;
-        private set => SetProperty(ref _busyText, value);
+        private set
+        {
+            if (SetProperty(ref _busyText, value))
+            {
+                // T34：按钮文字跟着忙碌态走（见 ButtonLabel）。
+                OnPropertyChanged(nameof(ButtonLabel));
+            }
+        }
     }
 
+    /// <summary>
+    /// 按钮上实际显示的文字（T34 新增）：忙碌时显示 <see cref="BusyText"/>（"正在开启…"/"正在恢复…"），
+    /// 其余时间显示 <see cref="PowerButtonText"/>。
+    /// <para>
+    /// 为什么需要它：<c>BusyText</c> 此前**只被赋值、从未被任何 XAML 绑定**，所以"正在开启…"这类
+    /// 过程反馈用户一直看不到——按钮在忙碌期间文字纹丝不动，看起来像"点了没反应"。
+    /// </para>
+    /// </summary>
+    public string ButtonLabel => _isBusy && !string.IsNullOrEmpty(_busyText) ? _busyText : PowerButtonText;
+
     /// <summary>开关按钮上的文字。档位直接并进来，和主文案同一行同一字号，不再单起副标题。</summary>
-    public string PowerButtonText => _startupSecondsLeft > 0
-        ? "准备中 · " + _startupSecondsLeft + " 秒"
-        : IsEngineOn ? "已开启 · " + TierShortText + " · 点击关闭并恢复" : "已关闭 · 点击开启";
+    /// <remarks>
+    /// T34：启动冷却期**不再显示「准备中 · N 秒」**——那段期间按钮保持可点，点下去走排队 +
+    /// 流光过场动画（见 <see cref="ToggleAsync"/>），文案始终是真实状态，不会出现"点了没反应"的错觉。
+    /// </remarks>
+    public string PowerButtonText =>
+        IsEngineOn ? "已开启 · " + TierShortText + " · 点击关闭并恢复" : "已关闭 · 点击开启";
 
     /// <summary>刚启动的那几秒为 true：界面据此把开关置灰并说明原因。</summary>
+    /// <remarks>T34 起**不再用于置灰或显示说明文字**，只保留给需要区分"是否还在准备期"的视觉（如流光加速）。</remarks>
     public bool IsInitializing => _startupSecondsLeft > 0;
 
     /// <summary>启动冷却期的说明文案；只在开关还点不动时显示。</summary>
@@ -487,6 +517,17 @@ public sealed class MainViewModel : ObservableObject
             RefreshCommands();
             try
             {
+                // T34：启动冷却期内的点击改为**排队**——用户刚开程序就点也"按得下去"，
+                // 按钮在这段时间显示流光过场动画（BusyText + 流光常驻），不会点了没反应。
+                // 冷却本身不动：EngineHost.Start 里那道 startup-cooldown 是防自动化注入的设计，
+                // 这里只是把用户的意图等到冷却结束再兑现，不是绕过它。
+                var cooldownLeft = EngineHost.StartupCooldownRemainingSeconds;
+                if (cooldownLeft > 0)
+                {
+                    // 多等 200ms 让冷却真的过期（RemainingSeconds 是整秒向上取整的近似）。
+                    await Task.Delay(TimeSpan.FromSeconds(cooldownLeft) + TimeSpan.FromMilliseconds(200));
+                }
+
                 var tier = TierFromSelection();
                 var ok = await Task.Run(() => _engine.Start(tier, _onlyPids, "user-click:" + source));
                 if (ok)
@@ -585,6 +626,8 @@ public sealed class MainViewModel : ObservableObject
         }
 
         _isBusy = true;
+        _isClosing = true;
+        OnPropertyChanged(nameof(IsShimmerHidden));
         BusyText = "正在恢复所有改动…";
         RefreshCommands();
         try
@@ -609,6 +652,8 @@ public sealed class MainViewModel : ObservableObject
         finally
         {
             _isBusy = false;
+            _isClosing = false;
+            OnPropertyChanged(nameof(IsShimmerHidden));
             BusyText = string.Empty;
             RefreshCommands();
         }
@@ -644,6 +689,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEngineOn));
         OnPropertyChanged(nameof(IsPaused));
         OnPropertyChanged(nameof(PowerButtonText));
+        OnPropertyChanged(nameof(ButtonLabel));
         OnPropertyChanged(nameof(StateText));
         OnPropertyChanged(nameof(SessionText));
         OnPropertyChanged(nameof(JournalText));

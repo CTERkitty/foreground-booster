@@ -107,6 +107,8 @@
     <SolidColorBrush x:Key="SegmentSelectedTextBrush" Color="#1C1C1E" />
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#AEAEB8" />
     <SolidColorBrush x:Key="CapsuleAccentBorderBrush" Color="#3F80E0" />
+    <!-- T34：主控胶囊切边流光（与 Dark.xaml 同名同数；浅底上用一个偏冷的深蓝，避免白光照不亮）。 -->
+    <SolidColorBrush x:Key="CapsuleShimmerBrush" Color="#4A9BFF" />
 
     <!-- ============================================================
          T9 新增 16 个键，与 Dark.xaml 同名同数。分四组：
