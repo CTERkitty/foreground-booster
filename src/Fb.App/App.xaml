@@ -448,11 +448,17 @@
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <ContentPresenter VerticalAlignment="Center" />
                                 </StackPanel>
-                                <!-- 进度环（收缩成圆后出现） -->
+                                <!-- 进度环（收缩成圆后出现；T38：加 0.84→1 的入场放大，避免"大弧先横穿"） -->
                                 <controls:RingArc x:Name="Ring" Width="76" Height="76" Progress="0" Thickness="3"
-                                                  Opacity="0" IsHitTestVisible="False"
+                                                  Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5"
                                                   TrackBrush="{DynamicResource ControlBorderBrush}"
-                                                  ProgressBrush="{DynamicResource AccentBrush}" />
+                                                  ProgressBrush="{DynamicResource AccentBrush}">
+                                    <controls:RingArc.RenderTransform>
+                                        <TransformGroup>
+                                            <ScaleTransform ScaleX="0.84" ScaleY="0.84" />
+                                        </TransformGroup>
+                                    </controls:RingArc.RenderTransform>
+                                </controls:RingArc>
                                 <!-- 环中心的箭头已按用户要求去掉：加载时只留进度环与数字 -->
                                 <!-- 对勾（一笔画） -->
                                 <Path x:Name="CheckMark" Stretch="Uniform" Width="22" Height="22" Opacity="0"
@@ -482,7 +488,6 @@
                                 <!-- 清理中：收成圆 + 环走满 -->
                                 <DataTrigger Binding="{Binding IsCleaning}" Value="True">
                                     <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="Ring" Property="Opacity" Value="1" />
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
@@ -496,8 +501,17 @@
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
+                                                <!-- 环等按钮基本收完再入场（0.42s），并从小放大 -->
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 From="0" To="1" Duration="0:0:0.26" BeginTime="0:0:0.42" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 From="0.84" To="1" Duration="0:0:0.48" BeginTime="0:0:0.42" />
+                                                <DoubleAnimation Storyboard.TargetName="Ring"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 From="0.84" To="1" Duration="0:0:0.48" BeginTime="0:0:0.42" />
                                                 <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Progress"
-                                                                 From="0" To="1" Duration="0:0:0.82" BeginTime="0:0:0.1" />
+                                                                 From="0" To="1" Duration="0:0:0.82" BeginTime="0:0:0.55" />
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
@@ -517,11 +531,14 @@
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
-                                    <!-- 成功态结束（VM 1.2 秒后复位）：弹簧舒展回胶囊。
-                                         没有这段的话宽度会停在 58，文字一恢复就出现"圆里塞着四个字"的怪相。 -->
+                                    <!-- 成功态结束（VM 1.2 秒后复位）：弹簧舒展回胶囊，并把进度环收掉。
+                                         没有这段的话宽度会停在 58，文字一恢复就出现"圆里塞着四个字"的怪相；
+                                         进度环的 Opacity 也要显式动画归零（动画的保持值优先于 Setter）。 -->
                                     <DataTrigger.ExitActions>
                                         <BeginStoryboard>
                                             <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.18" />
                                                 <DoubleAnimation Storyboard.TargetProperty="Width" To="144" Duration="0:0:0.58">
                                                     <DoubleAnimation.EasingFunction>
                                                         <BackEase EasingMode="EaseOut" Amplitude="0.6" />
