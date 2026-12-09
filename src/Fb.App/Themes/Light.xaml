@@ -116,6 +116,8 @@
     <SolidColorBrush x:Key="SegmentPillBrush" Color="#4C8DFF" />
     <!-- T36：数据表格选中行的底色 = 主色 10%（与 Dark.xaml 同名同数） -->
     <SolidColorBrush x:Key="RowSelectedBrush" Color="#1A4C8DFF" />
+    <!-- T38：成功色（浅底上压暗一档，保证白勾的对比度） -->
+    <SolidColorBrush x:Key="SuccessBrush" Color="#1F9D55" />
 
     <!-- ============================================================
          T9 新增 16 个键，与 Dark.xaml 同名同数。分四组：

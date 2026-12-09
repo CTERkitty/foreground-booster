@@ -418,6 +418,125 @@
                 </Setter>
             </Style>
 
+            <!-- 「进度下载」清理按钮（T38，改写自设计模板 download-ring）：
+                 待发=胶囊（表面色底 + 文字色字 + 下载箭头）；松手后宽度/高度弹簧收缩成 58×58 圆，
+                 文字淡出、外圈进度环顺时针走满；满圈后圆体转成功色、箭头下沉淡出、一笔画出白勾；
+                 停约 1.2 秒由 VM 复位状态，尺寸弹簧舒展回胶囊。 -->
+            <Style x:Key="DownloadRingButton" TargetType="Button">
+                <Setter Property="Width" Value="144" />
+                <Setter Property="Height" Value="52" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid RenderTransformOrigin="0.5,0.5">
+                                <Grid.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform />
+                                    </TransformGroup>
+                                </Grid.RenderTransform>
+                                <Border x:Name="Bd" CornerRadius="26" Background="{DynamicResource ChipBrush}"
+                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" />
+                                <!-- 成功态底色（满圈后淡入） -->
+                                <Border x:Name="OkFill" CornerRadius="26" Background="{DynamicResource SuccessBrush}" Opacity="0" />
+                                <!-- 待发内容：下载箭头 + 文字 -->
+                                <StackPanel x:Name="IdleRow" Orientation="Horizontal"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path x:Name="IdleArrow" Stretch="Uniform" Width="20" Height="20" Margin="0,0,8,0"
+                                          Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Data="M10,2 L10,14 M4,9 L10,15 L16,9 M2,18 L18,18" />
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                </StackPanel>
+                                <!-- 进度环（收缩成圆后出现） -->
+                                <controls:RingArc x:Name="Ring" Width="76" Height="76" Progress="0" Thickness="3"
+                                                  Opacity="0" IsHitTestVisible="False"
+                                                  TrackBrush="{DynamicResource ControlBorderBrush}"
+                                                  ProgressBrush="{DynamicResource AccentBrush}" />
+                                <!-- 环中心的箭头（上下轻落呼吸） -->
+                                <Path x:Name="LoadArrow" Stretch="Uniform" Width="20" Height="20" Opacity="0"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Data="M10,2 L10,14 M4,9 L10,15 L16,9" />
+                                <!-- 对勾（一笔画） -->
+                                <Path x:Name="CheckMark" Stretch="Uniform" Width="22" Height="22" Opacity="0"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      StrokeDashArray="26" StrokeDashOffset="26" Data="M2,11 L8,17 L20,5" />
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Bd"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="0.94" Duration="0:0:0.1" />
+                                                <DoubleAnimation Storyboard.TargetName="Bd"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="0.94" Duration="0:0:0.1" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                </Trigger>
+                                <!-- 清理中：收成圆 + 环走满 -->
+                                <DataTrigger Binding="{Binding IsCleaning}" Value="True">
+                                    <Setter TargetName="IdleRow" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="LoadArrow" Property="Opacity" Value="1" />
+                                    <Setter TargetName="Ring" Property="Opacity" Value="1" />
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.58">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="58" Duration="0:0:0.58">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Progress"
+                                                                 From="0" To="1" Duration="0:0:0.82" BeginTime="0:0:0.1" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                </DataTrigger>
+                                <!-- 完成：圆体转成功色 + 对勾一笔画 + 箭头下沉淡出 -->
+                                <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
+                                    <Setter TargetName="OkFill" Property="Opacity" Value="1" />
+                                    <Setter TargetName="Ring" Property="Opacity" Value="0" />
+                                    <Setter TargetName="LoadArrow" Property="Opacity" Value="0" />
+                                    <Setter TargetName="CheckMark" Property="Opacity" Value="1" />
+                                    <Setter TargetName="CheckMark" Property="StrokeDashOffset" Value="0" />
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.2" />
+                                                <DoubleAnimation Storyboard.TargetProperty="Height" To="58" Duration="0:0:0.2" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                </DataTrigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.55" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- 「纸飞机」清理按钮（T37，改写自设计模板 send-fly）：
                  胶囊 + 蓝色渐变 + 前置纸飞机图标；按下压扁（scale .94/.91）。
                  清理中的形态由外层切换到彗星环（见 MemoryPanelView），本样式只管待发态。 -->

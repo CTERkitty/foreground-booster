@@ -35,6 +35,7 @@ public sealed class MemoryPanelViewModel : ObservableObject
 
     private bool _cleaning;
     private string _cleanButtonText = "立即清理";
+    private bool _cleanJustFinished;
     private string _resultHeadline = "还没有清理记录。点上面的按钮会立刻清理一次（不受「您正在使用电脑」限制）。";
     private string _resultDetail = string.Empty;
     private string _skipCountsText = string.Empty;
@@ -390,9 +391,19 @@ public sealed class MemoryPanelViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 是否正在清理（T37）。供清理按钮切换形态：待发胶囊 → 收缩成圆 + 对勾 → 弹回胶囊。
+    /// 是否正在清理（T37）。供清理按钮切换形态：待发胶囊 → 收缩成圆 + 进度环 → 对勾 → 弹回胶囊。
     /// </summary>
     public bool IsCleaning => _cleaning;
+
+    /// <summary>
+    /// 清理刚完成（T38）：按钮在这段时间显示"满圈 + 对勾"的成功态，约 1.2 秒后自动复位
+    /// （模板里是停 1.18s 再舒展回胶囊）。
+    /// </summary>
+    public bool CleanJustFinished
+    {
+        get => _cleanJustFinished;
+        private set => SetProperty(ref _cleanJustFinished, value);
+    }
 
     public string ResultHeadline
     {
@@ -459,7 +470,24 @@ public sealed class MemoryPanelViewModel : ObservableObject
             OnPropertyChanged(nameof(IsCleaning));
             CleanNowCommand.RaiseCanExecuteChanged();
             RefreshAutoState();
+            // T38：成功后让按钮停在"满圈 + 对勾"约 1.2 秒（模板 1.18s），然后自动舒展回胶囊。
+            CleanJustFinished = true;
+            _ = ResetFinishedLaterAsync();
         }
+    }
+
+    /// <summary>清理结束后把成功态复位（T38）。等 1.2 秒是照模板的停留时长。</summary>
+    private async Task ResetFinishedLaterAsync()
+    {
+        await Task.Delay(1200);
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null)
+        {
+            CleanJustFinished = false;
+            return;
+        }
+
+        await dispatcher.InvokeAsync(() => CleanJustFinished = false);
     }
 
     /// <summary>引擎事件回调（主 VM 已切到 UI 线程）。</summary>

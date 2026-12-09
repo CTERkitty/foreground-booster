@@ -115,6 +115,8 @@
     <SolidColorBrush x:Key="SegmentPillBrush" Color="#4C8DFF" />
     <!-- T36：数据表格选中行的底色 = 主色 10%（模板 .tb-tr.sel 的 color-mix(primary 10%)） -->
     <SolidColorBrush x:Key="RowSelectedBrush" Color="#1A4C8DFF" />
+    <!-- T38：成功色（进度下载按钮满圈后的圆体底色；与状态点用的绿同一档） -->
+    <SolidColorBrush x:Key="SuccessBrush" Color="#3DD68C" />
 
     <!-- ============================================================
          以下 15 个键是 T9 新增：把原先散落在 App.xaml / C# 里的、按深底调的

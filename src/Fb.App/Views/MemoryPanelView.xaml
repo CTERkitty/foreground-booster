@@ -10,42 +10,96 @@
         <!-- 底部留 118px：悬浮 Dock 覆盖在内容之上，滚到底时最后一张卡片不会被挡住 -->
         <StackPanel Margin="28,18,28,118">
 
-            <!-- ================= 内存占用（液体胶囊）+ 手动清理（并排） =================
-                 T37：按两个设计模板重做 ——
-                 左：液体进度胶囊（水位随使用率上涨、双层错位波浪、气泡、水位线以上数字反白）；
-                 右：清理按钮（按下压扁，清理中收缩成圆 + 画对勾，完成后弹回胶囊）。 -->
+            <!-- ================= 内存：左「手动清理」/ 右「系统内存」 =================
+                 T38：两张卡片合并为一张，内部左右两栏、不画分隔线（用户要求"不要有明显分界线"）。
+                 右侧保留原有的三列数字布局，只把进度条换成液体胶囊（去掉模板的顶部镜面高光）。 -->
             <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="系统内存" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Text="{Binding PercentText, StringFormat=使用率 {0} · 每秒刷新}"
-                               Style="{StaticResource DimText}" Margin="0,-10,0,14" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                    <!-- ── 左：手动清理 ── -->
+                    <StackPanel Grid.Column="0" Margin="0,0,28,0">
+                        <TextBlock Text="手动清理" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="手动清理不受「您正在使用电脑」限制：点了就动手。自动清理仍然只在空闲时动手。"
+                                   Style="{StaticResource DimText}" Margin="0,-10,0,14" />
 
-                        <!-- ── 液体进度胶囊（214×86） ── -->
-                        <Grid Grid.Column="0" Width="214" Height="86">
+                        <!-- 进度下载按钮：胶囊 → 收圆走满进度环 → 对勾 → 舒展回胶囊 -->
+                        <Button x:Name="CleanButton" HorizontalAlignment="Left"
+                                Style="{StaticResource DownloadRingButton}"
+                                Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
+
+                        <TextBlock Text="{Binding ResultHeadline}" FontSize="16" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" Margin="0,18,0,0" />
+                        <TextBlock Text="{Binding ResultDetail}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SkipCountsText}" Style="{StaticResource DimText}" />
+
+                        <!-- T13 频繁手动清理提醒：文案为空时整块 Collapsed（不占版面、不常驻）。 -->
+                        <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0"
+                                Visibility="{Binding FrequentCleanReminder, Converter={StaticResource EmptyToCollapsed}}">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}"
+                                         VerticalAlignment="Top" Margin="0,5,10,0" />
+                                <TextBlock Text="{Binding FrequentCleanReminder}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ── 右：系统内存（保留原布局，进度条换成液体胶囊） ── -->
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="系统内存" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="每秒刷新" Style="{StaticResource DimText}" Margin="0,-10,0,14" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="可用" Style="{StaticResource DimText}" Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding AvailText}" Style="{StaticResource BigValue}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="已用" Style="{StaticResource DimText}" Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding UsedText}" Style="{StaticResource BigValue}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="使用率" Style="{StaticResource DimText}" Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding PercentText}" Style="{StaticResource BigValue}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- 液体进度胶囊（214×86）：水位随使用率、双层错位波浪、气泡、水位线以上数字反白。
+                             按用户要求**去掉顶层镜面高光**。 -->
+                        <Grid Width="214" Height="86" HorizontalAlignment="Left" Margin="0,18,0,0">
                             <Border CornerRadius="43" Background="{DynamicResource CardAltBrush}"
                                     BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
                                 <Border.Clip>
                                     <RectangleGeometry Rect="0,0,214,86" RadiusX="43" RadiusY="43" />
                                 </Border.Clip>
                                 <Grid>
-                                    <!-- 水位：从底部往上，高度绑使用率 -->
-                                    <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}"
-                                            Background="{DynamicResource AccentBrush}">
+                                    <!-- 水位：上浅下深的竖向渐变 -->
+                                    <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#5C9BFF" Offset="0" />
+                                                <GradientStop Color="#123C7A" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
                                         <Grid>
-                                            <!-- 波浪：两条相位错开的填色正弦，横向循环流动 -->
+                                            <!-- 波浪：后浪偏浅蓝、前浪取主色，两条相位错开反向流动 -->
                                             <Canvas Height="22" VerticalAlignment="Top" IsHitTestVisible="False">
-                                                <Path x:Name="WaveBack" Fill="#40FFFFFF" Opacity="0.75">
+                                                <Path x:Name="WaveBack" Fill="#7CC8FF" Opacity="0.78">
                                                     <Path.RenderTransform>
                                                         <TranslateTransform x:Name="WaveBackShift" />
                                                     </Path.RenderTransform>
                                                 </Path>
-                                                <Path x:Name="WaveFront" Fill="#66FFFFFF">
+                                                <Path x:Name="WaveFront" Fill="#4C8DFF">
                                                     <Path.RenderTransform>
                                                         <TranslateTransform x:Name="WaveFrontShift" />
                                                     </Path.RenderTransform>
@@ -55,9 +109,17 @@
                                             <Canvas x:Name="BubbleLayer" IsHitTestVisible="False" />
                                         </Grid>
                                     </Border>
-                                    <!-- 顶部镜面高光（Border 只能有一个子级，所以放在这层 Grid 里） -->
-                                    <Border VerticalAlignment="Top" Height="10" Margin="22,5,22,0" CornerRadius="5"
-                                            Background="#1FFFFFFF" IsHitTestVisible="False" />
+                                    <!-- 内凹影（模板 lp-tank 的 inset 阴影，用内侧渐变近似） -->
+                                    <Border CornerRadius="43" IsHitTestVisible="False">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#26000000" Offset="0" />
+                                                <GradientStop Color="#00000000" Offset="0.18" />
+                                                <GradientStop Color="#00000000" Offset="0.82" />
+                                                <GradientStop Color="#16000000" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
                                 </Grid>
                             </Border>
 
@@ -73,96 +135,10 @@
                             </Border>
                         </Grid>
 
-                        <!-- ── 右侧：清理按钮（待发胶囊 ↔ 清理中彗星环）+ 数字 ── -->
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="28,0,0,0">
-                            <Grid Height="102" MinWidth="146" HorizontalAlignment="Left">
-                                <!-- 待发态：纸飞机胶囊；清理中隐藏 -->
-                                <Button x:Name="CleanButton" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                        Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}">
-                                    <Button.Style>
-                                        <Style TargetType="Button" BasedOn="{StaticResource SendFlyButton}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsCleaning}" Value="True">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-
-                                <!-- 清理中：彗星环（自绘控件，尾巴是 24 段渐隐弧拼的角向渐变） -->
-                                <controls:CometRing x:Name="CleanRing" Width="102" Height="102"
-                                                    HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                    AccentBrush="{DynamicResource AccentBrush}"
-                                                    TrackBrush="{DynamicResource ControlBorderBrush}">
-                                    <controls:CometRing.Style>
-                                        <Style TargetType="controls:CometRing">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsCleaning}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                    <DataTrigger.EnterActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <!-- 光带旋转：模板 1.28s 一圈 -->
-                                                                <DoubleAnimation Storyboard.TargetProperty="Angle"
-                                                                                 From="0" To="360" Duration="0:0:1.28"
-                                                                                 RepeatBehavior="Forever" />
-                                                                <!-- 圆心呼吸点：0.9s 一来回 -->
-                                                                <DoubleAnimation Storyboard.TargetProperty="CorePulse"
-                                                                                 From="0.28" To="0.9" Duration="0:0:0.9"
-                                                                                 AutoReverse="True" RepeatBehavior="Forever" />
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </DataTrigger.EnterActions>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </controls:CometRing.Style>
-                                </controls:CometRing>
-                            </Grid>
-
-                            <StackPanel Orientation="Horizontal" Margin="2,16,0,0">
-                                <TextBlock Text="可用 " Style="{StaticResource DimText}" Margin="0,0,4,0" />
-                                <TextBlock Text="{Binding AvailText}" FontWeight="SemiBold" />
-                                <TextBlock Text="　已用 " Style="{StaticResource DimText}" Margin="0,0,4,0" />
-                                <TextBlock Text="{Binding UsedText}" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Grid>
-
-                    <TextBlock Text="{Binding SampleNote}" Foreground="{DynamicResource WarnBrush}" FontSize="13"
-                               TextWrapping="Wrap" Margin="0,14,0,0" />
-                </StackPanel>
-            </Border>
-
-            <!-- ================= 手动清理结果 ================= -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="清理结果" Style="{StaticResource SectionTitle}" />
-
-                    <TextBlock Text="{Binding ResultHeadline}" FontSize="18" FontWeight="SemiBold"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding ResultDetail}" Margin="0,8,0,0" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding SkipCountsText}" Style="{StaticResource DimText}" />
-
-                    <!-- T13 频繁手动清理提醒：文案为空时整块 Collapsed（不占版面、不常驻）。
-                         配色与主界面恢复横幅（RecoveryBanner）同一套警示资源，深浅两主题都由主题字典给出，
-                         所以这里颜色一律 DynamicResource（StaticResource 会导致切主题时纹丝不动）。 -->
-                    <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
-                            BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0"
-                            Visibility="{Binding FrequentCleanReminder, Converter={StaticResource EmptyToCollapsed}}">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}"
-                                     VerticalAlignment="Top" Margin="0,5,10,0" />
-                            <TextBlock Text="{Binding FrequentCleanReminder}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Text="手动清理不受「您正在使用电脑」限制：点了就动手（requireUserIdle:false）。自动清理仍然只在空闲时动手。"
-                               Style="{StaticResource DimText}" />
-                </StackPanel>
+                        <TextBlock Text="{Binding SampleNote}" Foreground="{DynamicResource WarnBrush}" FontSize="13"
+                                   TextWrapping="Wrap" Margin="0,14,0,0" />
+                    </StackPanel>
+                </Grid>
             </Border>
 
             <!-- ================= 自动清理 ================= -->
