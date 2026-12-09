@@ -14,26 +14,26 @@
                  T38：两张卡片合并为一张，内部左右两栏、不画分隔线（用户要求"不要有明显分界线"）。
                  右侧保留原有的三列数字布局，只把进度条换成液体胶囊（去掉模板的顶部镜面高光）。 -->
             <Border Style="{StaticResource Card}">
-                <Grid>
+                <!-- T38：内容整体垂直居中；两栏之间留更大的间隔（用户要求） -->
+                <Grid VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <!-- T38：3:7 —— 手动清理占 3，系统内存占 7（用户要求） -->
                         <ColumnDefinition Width="3*" />
                         <ColumnDefinition Width="7*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- ── 左：手动清理（T38 精简：只留标题 + 按钮 + 结果主句 + 频繁清理提醒） ── -->
-                    <StackPanel Grid.Column="0" Margin="0,0,32,0">
-                        <TextBlock Text="手动清理" Style="{StaticResource SectionTitle}" />
-
-                        <!-- 进度下载按钮：胶囊 → 收圆走满进度环 → 对勾 → 舒展回胶囊（图标只剩文字，箭头已按用户要求去掉） -->
-                        <Button x:Name="CleanButton" HorizontalAlignment="Left" Margin="0,-6,0,0"
+                    <!-- ── 左：手动清理（T38 精简 + 内容居中；标题已去掉） ── -->
+                    <StackPanel Grid.Column="0" Margin="0,0,72,0"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <!-- 进度下载按钮：胶囊 → 收圆走满进度环 → 对勾 → 舒展回胶囊 -->
+                        <Button x:Name="CleanButton" HorizontalAlignment="Center"
                                 Style="{StaticResource DownloadRingButton}"
                                 Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
 
                         <TextBlock Text="{Binding ResultHeadline}" FontSize="15" FontWeight="SemiBold"
-                                   TextWrapping="Wrap" Margin="0,16,0,0" />
+                                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
                         <TextBlock Text="{Binding ResultDetail}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                   Style="{StaticResource DimText}" />
+                                   TextAlignment="Center" Style="{StaticResource DimText}" />
 
                         <!-- T13 频繁手动清理提醒：文案为空时整块 Collapsed（不占版面、不常驻）。 -->
                         <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}"
@@ -48,28 +48,31 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- ── 右：系统内存（保留原布局，进度条换成液体胶囊） ── -->
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="系统内存" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="每秒刷新" Style="{StaticResource DimText}" Margin="0,-10,0,14" />
-
+                    <!-- ── 右：系统内存（标题已去掉；三列数字居中，胶囊与数字平齐） ── -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="可用" Style="{StaticResource DimText}" Margin="0,0,0,4" />
-                                <TextBlock Text="{Binding AvailText}" Style="{StaticResource BigValue}" />
+                            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                                <TextBlock Text="可用" Style="{StaticResource DimText}" Margin="0,0,0,4"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding AvailText}" Style="{StaticResource BigValue}"
+                                           HorizontalAlignment="Center" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1">
-                                <TextBlock Text="已用" Style="{StaticResource DimText}" Margin="0,0,0,4" />
-                                <TextBlock Text="{Binding UsedText}" Style="{StaticResource BigValue}" />
+                            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                                <TextBlock Text="已用" Style="{StaticResource DimText}" Margin="0,0,0,4"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding UsedText}" Style="{StaticResource BigValue}"
+                                           HorizontalAlignment="Center" />
                             </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="使用率" Style="{StaticResource DimText}" Margin="0,0,0,4" />
-                                <TextBlock Text="{Binding PercentText}" Style="{StaticResource BigValue}" />
+                            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                                <TextBlock Text="使用率" Style="{StaticResource DimText}" Margin="0,0,0,4"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding PercentText}" Style="{StaticResource BigValue}"
+                                           HorizontalAlignment="Center" />
                             </StackPanel>
                         </Grid>
 
@@ -136,7 +139,7 @@
                         </Grid>
 
                         <TextBlock Text="{Binding SampleNote}" Foreground="{DynamicResource WarnBrush}" FontSize="13"
-                                   TextWrapping="Wrap" Margin="0,14,0,0" />
+                                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
                     </StackPanel>
                 </Grid>
             </Border>
