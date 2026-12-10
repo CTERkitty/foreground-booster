@@ -519,6 +519,15 @@ public sealed partial class EngineHost : IDisposable
             };
 
             Log.Info("event=startup-recovery stale=" + result.StaleCount + " restored=" + result.RestoredTotal);
+
+            // 自愈跑完之后再做上限清理（顺序是必须的）：
+            // ① 自愈要先看到**未 closed** 的会话才有回滚凭据 —— 上限清理虽然绝不删未 closed 的，
+            //    但先把"这一轮自愈想看什么"执行完，可读性上也不该让目录在自愈之前发生变化；
+            // ② 自愈会把 StaleNoChanges 的空会话原地 seal（见 StartupRecovery.SealEmptySession），
+            //    于是它们在同一轮里立刻变成"可删"候选，上限清理正好能一并处理掉；
+            // ③ 反过来的顺序会让本轮刚 seal 的那些文件多占一轮配额。
+            PruneSessionsByCapBestEffort();
+
             if (result.StaleCount > 0 || result.FailedTotal > 0)
             {
                 RaiseRecovery(summary);
@@ -532,6 +541,42 @@ public sealed partial class EngineHost : IDisposable
             return null;
         }
     });
+
+    /// <summary>
+    /// 给 <c>sessions\</c> 封顶（数量 + 体积）。**失败绝不影响启动**，所以整段包了 try。
+    /// <para>
+    /// 节流到每 24 小时一轮：这是"目录治理"，不是每次启动都要做的热路径工作。
+    /// 节流状态复用 <see cref="SessionRetention.PruneIfDue"/> 那套（同一个状态文件），
+    /// 但这里刻意**不**调用 <c>PruneIfDue</c> 本身——它跑的是 keepDays 时间闸门，
+    /// 与上限闸门要回答的问题不同（远程机器正是"时间闸门一个都没删到，目录却一直在长"）。
+    /// </para>
+    /// </summary>
+    private static void PruneSessionsByCapBestEffort()
+    {
+        try
+        {
+            var last = SessionRetention.ReadLastPruneUtc();
+            var now = DateTime.UtcNow;
+            if (last is not null && now - last.Value < SessionRetention.DefaultMinInterval)
+            {
+                return;
+            }
+
+            var result = SessionRetention.PruneByCap();
+
+            // 只有真扫到文件才推进时间戳；空目录不值得占掉今天的配额
+            // （与 PruneIfDue 的既有约定一致）。
+            if (result.Scanned > 0)
+            {
+                SessionRetention.WriteLastPruneUtc(null, now);
+            }
+        }
+        catch (Exception ex)
+        {
+            // 上限清理是本轮启动的**附加**动作，任何失败都不能把启动搞坏。
+            Log.Debug("event=session-cap-prune-failed " + Log.Flatten(ex));
+        }
+    }
 
     // ------------------------------------------------------------------
     // 落地

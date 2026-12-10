@@ -50,6 +50,230 @@ namespace Fb.Core;
 /// </summary>
 public static class SessionRetention
 {
+    /// <summary>
+    /// <c>sessions\</c> 的**数量上限**。超过就按"最旧优先"删掉已关闭的普通会话。
+    ///
+    /// <para>
+    /// <b>为什么是 200。</b>远程机器实测 398 个文件 / 4.3 MB，其中 336 个小于 1 KB——
+    /// 那些是旧版门禁 3 分钟重试节流留下的痕迹，成对出现、间隔正好 3 分钟。
+    /// 正常使用下每天新增的会话是个位数（手动清理 + 定时清理各一条），200 个足够覆盖
+    /// 一个多月的完整历史；再往前的东西没有任何诊断价值，而目录本身是
+    /// <see cref="StartupRecovery"/> 每轮都要扫的工作集，文件数直接决定启动耗时
+    /// （历史实测 1814 个文件扫一轮 138 ms，744 个时代是 9.3 秒级的整读）。
+    /// </para>
+    /// </summary>
+    public const int DefaultMaxFiles = 200;
+
+    /// <summary>
+    /// <c>sessions\</c> 的**总体积上限**：100 MB。
+    ///
+    /// <para>
+    /// <b>为什么要和数量上限并存。</b>数量封顶挡不住单个文件膨胀——远程机器就有一个
+    /// <b>1364 KB</b> 的会话（481 KB / 318 KB / 286 KB 的还有好几个）。
+    /// 200 个都是这种大文件就是 270 MB，所以体积必须有独立闸门。
+    /// 100 MB 的理由：单条记录几百字节，100 MB 相当于几十万次进程字段改动，
+    /// 远超任何一次排障需要回溯的范围；而它同时把目录控制在一个"打个包就能发出来"的量级。
+    /// </para>
+    /// </summary>
+    public const long DefaultMaxTotalBytes = 100L * 1024 * 1024;
+
+    /// <summary>
+    /// 给 <c>sessions\</c> 加**数量/体积双上限**的自动清理：超限时按**最旧优先**删。
+    ///
+    /// <para>
+    /// <b>可删的判据与 <see cref="Prune"/> 完全一致，一条都没有放宽</b>（这也是本方法没有
+    /// 复用 <see cref="Prune"/> 内部循环的原因——两者的**终止条件**不同，可删集合必须相同）：
+    /// 只有「尾部已 sealed」+「不是门禁文件」的文件才进候选。<b>未 closed 的会话一个都不动</b>，
+    /// 无论目录多大、它多旧——那是崩溃自愈的唯一凭据。
+    /// </para>
+    ///
+    /// <para>
+    /// <b>与 <see cref="Prune"/> 的分工。</b><see cref="Prune"/> 管"按时间该不该留"（keepDays），
+    /// 本方法管"目录本身该不该封顶"。两个闸门独立生效，互不替代：
+    /// 远程机器的问题恰恰是 keepDays=7 的闸门**一个文件都没删到**——那 398 个文件里
+    /// 330 个是门禁文件（按设计必须保留），剩下 68 个普通会话又都在 7 天内。
+    /// 于是目录只增不减。上限闸门不看日期，只看规模，正是补这个洞。
+    /// </para>
+    ///
+    /// <para>
+    /// <b>不可删的文件也计入总量。</b>门禁文件与未 closed 会话占的体积/数量一样算进
+    /// <see cref="SessionRetentionResult.Scanned"/> 与总字节。<b>结果是"可能删到上限以下也删不够"</b>
+    /// ——那说明目录被不可删的东西占满了，此时<b>正确地什么都不做</b>，并在日志里留下真实数字。
+    /// 反过来（把不可删的排除在计数之外）会让"超限"永远成立，形成每轮都跑一遍删除的假象。
+    /// </para>
+    /// </summary>
+    /// <param name="maxFiles">文件数上限，默认 <see cref="DefaultMaxFiles"/>。小于 1 直接拒绝（"留 0 个"会删光历史）。</param>
+    /// <param name="maxTotalBytes">总体积上限，默认 <see cref="DefaultMaxTotalBytes"/>。小于 1 直接拒绝。</param>
+    /// <param name="dryRun">true 时只判定不删除，<see cref="SessionRetentionResult.Planned"/> 即"将删除"清单。</param>
+    /// <param name="directory">目标目录，null 用 <see cref="SnapshotPaths.DefaultDirectory"/>。</param>
+    public static SessionRetentionResult PruneByCap(
+        int maxFiles = DefaultMaxFiles,
+        long maxTotalBytes = DefaultMaxTotalBytes,
+        bool dryRun = false,
+        string? directory = null)
+    {
+        if (maxFiles < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maxFiles),
+                maxFiles,
+                "数量上限至少 1；上限为 0 会一次删光整个目录，不接受这个隐式语义。");
+        }
+
+        if (maxTotalBytes < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maxTotalBytes),
+                maxTotalBytes,
+                "体积上限至少 1 字节；上限为 0 会一次删光整个目录，不接受这个隐式语义。");
+        }
+
+        var dir = string.IsNullOrWhiteSpace(directory) ? SnapshotPaths.DefaultDirectory : directory!;
+        var files = SnapshotPaths.EnumerateSessionFiles(dir);
+
+        var scanned = files.Count;
+        var totalBytes = 0L;
+        var keptUnsealed = 0;
+        var keptGate = 0;
+        var keptUnknown = 0;
+        var candidates = new List<SessionPruneEntry>();
+
+        // 第一遍：只做判定，不删。必须先知道**总量**，才能决定"要删到哪"。
+        foreach (var file in files)
+        {
+            long length;
+            DateTime lastWriteUtc;
+            try
+            {
+                var info = new FileInfo(file);
+                length = info.Length;
+                lastWriteUtc = info.LastWriteTimeUtc;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                // 连大小都读不到：按"无法判定"计入保留侧，但仍算它占了一个名额（保守方向）。
+                keptUnknown++;
+                scanned = Math.Max(scanned, files.Count);
+                continue;
+            }
+
+            totalBytes += length;
+
+            var probe = SessionTailProbe.Probe(file);
+            if (!probe.Readable)
+            {
+                keptUnknown++;
+                continue;
+            }
+
+            if (!probe.IsClosed)
+            {
+                // 崩溃回滚的凭据。超限也不行 —— 这是本类的第一红线。
+                keptUnsealed++;
+                continue;
+            }
+
+            var headTrigger = SessionTailProbe.ReadHeadTrigger(file);
+            if (headTrigger is null)
+            {
+                keptUnknown++;
+                continue;
+            }
+
+            if (string.Equals(headTrigger, GateTrigger, StringComparison.Ordinal) || probe.GateMarkerSeen)
+            {
+                keptGate++;
+                continue;
+            }
+
+            candidates.Add(new SessionPruneEntry(
+                FilePath: file,
+                SessionId: Path.GetFileNameWithoutExtension(file),
+                LastWriteUtc: lastWriteUtc,
+                Length: length,
+                HeadTrigger: headTrigger,
+                LastOp: probe.LastOp));
+        }
+
+        // 第二遍：按最旧优先的顺序，删到两个上限都满足为止。
+        // 次级排序用文件名的序数比较（文件名前缀就是时间戳）：单纯按 mtime 排会在
+        // 时间戳相同的一批文件上顺序不确定，导致同一份目录两次跑出的"将删除清单"不一样。
+        var ordered = candidates
+            .OrderBy(c => c.LastWriteUtc)
+            .ThenBy(c => c.SessionId, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var planned = new List<SessionPruneEntry>();
+        var deleted = 0;
+        var failed = 0;
+        var failures = new List<string>();
+        var remainingFiles = scanned;
+        var remainingBytes = totalBytes;
+
+        foreach (var entry in ordered)
+        {
+            if (remainingFiles <= maxFiles && remainingBytes <= maxTotalBytes)
+            {
+                break;
+            }
+
+            planned.Add(entry);
+
+            if (dryRun)
+            {
+                // dryRun 也要模拟扣减，否则清单会超出"刚好回到上限内"的那一批。
+                remainingFiles--;
+                remainingBytes -= entry.Length;
+                continue;
+            }
+
+            try
+            {
+                File.Delete(entry.FilePath);
+                deleted++;
+                remainingFiles--;
+                remainingBytes -= entry.Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                // 被正在写的会话占用 / 权限不足 / 已被别人删掉……都只算这一条失败。
+                failed++;
+                failures.Add(Path.GetFileName(entry.FilePath) + ": " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        var result = new SessionRetentionResult
+        {
+            Directory = dir,
+            KeepDays = 0,            // 上限闸门与时间无关，这里恒为 0，避免被误读成"按 0 天保留"。
+            DryRun = dryRun,
+            Throttled = false,
+            CutoffUtc = DateTime.MinValue,
+            Scanned = scanned,
+            PlannedCount = planned.Count,
+            Deleted = deleted,
+            Kept = scanned - deleted,
+            Failed = failed,
+            KeptUnsealed = keptUnsealed,
+            KeptRecent = 0,
+            KeptGate = keptGate,
+            KeptUnknown = keptUnknown,
+            MaxFiles = maxFiles,
+            MaxTotalBytes = maxTotalBytes,
+            TotalBytesBefore = totalBytes,
+            TotalBytesAfter = dryRun ? totalBytes - planned.Sum(p => p.Length) : remainingBytes,
+            Planned = planned,
+            Failures = failures,
+        };
+
+        if (!dryRun && Log.IsEnabled(LogLevel.Info))
+        {
+            Log.Info("event=session-cap-prune " + result.Summary);
+        }
+
+        return result;
+    }
+
     /// <summary>默认保留天数。用户裁决：7 天。</summary>
     public const int DefaultKeepDays = 7;
 
@@ -369,6 +593,23 @@ public sealed record SessionRetentionResult
     /// <summary>本轮真跑后的时间戳（<see cref="SessionRetention.PruneIfDue"/> 写回用）。</summary>
     public DateTime? LastPruneUtc { get; init; }
 
+    /// <summary>本轮生效的文件数上限；走 <see cref="SessionRetention.Prune"/>（时间闸门）时恒为 0（= 未启用）。</summary>
+    public int MaxFiles { get; init; }
+
+    /// <summary>本轮生效的总体积上限；走时间闸门时恒为 0（= 未启用）。</summary>
+    public long MaxTotalBytes { get; init; }
+
+    /// <summary>判定前的目录总字节数（含门禁文件与未 closed 会话 —— 它们同样占地方）。</summary>
+    public long TotalBytesBefore { get; init; }
+
+    /// <summary>判定/删除之后的目录总字节数（dryRun 时为"假如删掉清单里的文件"之后的估计值）。</summary>
+    public long TotalBytesAfter { get; init; }
+
+    /// <summary>上限闸门跑完之后是否仍超限（目录被不可删的门禁/未 closed 文件占满时会为 true）。</summary>
+    public bool StillOverCap => MaxFiles > 0
+        ? (Scanned - Deleted) > MaxFiles || TotalBytesAfter > MaxTotalBytes
+        : false;
+
     /// <summary>"将删除"清单，供人工核对。</summary>
     public IReadOnlyList<SessionPruneEntry> Planned { get; init; } = Array.Empty<SessionPruneEntry>();
 
@@ -376,12 +617,27 @@ public sealed record SessionRetentionResult
     public IReadOnlyList<string> Failures { get; init; } = Array.Empty<string>();
 
     /// <summary>一行式摘要，直接可以进日志或报告。</summary>
-    public string Summary =>
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"dryRun={DryRun} throttled={Throttled} scanned={Scanned} planned={PlannedCount} deleted={Deleted} " +
-            $"kept={Kept} kept-unsealed={KeptUnsealed} kept-recent={KeptRecent} kept-gate={KeptGate} " +
-            $"kept-unknown={KeptUnknown} failed={Failed} keepDays={KeepDays} dir=\"{Directory}\"");
+    public string Summary
+    {
+        get
+        {
+            // 上限闸门（PruneByCap）才有的那几项：走时间闸门时上限是 0，整段不打印，
+            // 保持既有的 event=session-prune 日志行逐字不变（它被历史报告引用过）。
+            var cap = MaxFiles > 0
+                ? string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"maxFiles={MaxFiles} maxBytes={MaxTotalBytes} bytesBefore={TotalBytesBefore} " +
+                    $"bytesAfter={TotalBytesAfter} stillOverCap={StillOverCap} ")
+                : string.Empty;
+
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"dryRun={DryRun} throttled={Throttled} scanned={Scanned} planned={PlannedCount} deleted={Deleted} " +
+                $"kept={Kept} kept-unsealed={KeptUnsealed} kept-recent={KeptRecent} kept-gate={KeptGate} " +
+                $"kept-unknown={KeptUnknown} failed={Failed} keepDays={KeepDays} ") + cap
+                + "dir=\"" + Directory + "\"";
+        }
+    }
 }
 
 /// <summary>一条"判定为可删"的候选，足够人工核对"它到底是什么文件"。</summary>
