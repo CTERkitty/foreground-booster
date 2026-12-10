@@ -217,6 +217,22 @@ public sealed class InkSwitch : ToggleButton
         {
             _splash[i] = Tween.Create(1.0);
         }
+
+        // T41：绑定回填 IsChecked 时不会走 OnChecked/OnUnchecked（那两个只在用户交互时触发），
+        // 首帧 SyncInstant() 读到默认 false 后就再不更新 → 表现为"开关是开着的蓝色，
+        // 但白色滑钮一直停在左边不动"。这里补一条 DP 变更回调，任何来源的 IsChecked 变化都重绘。
+        IsCheckedProperty.OverrideMetadata(
+            typeof(InkSwitch),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.None, OnIsCheckedChanged));
+    }
+
+    private static void OnIsCheckedChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is InkSwitch sw)
+        {
+            sw._initialized = false;   // 让下一次 OnRender 重新 SyncInstant 到新状态
+            sw.InvalidateVisual();
+        }
     }
 
     // ── CLR 包装 ──────────────────────────────────────────────────────────
@@ -298,6 +314,39 @@ public sealed class InkSwitch : ToggleButton
     {
         base.OnMouseLeftButtonUp(e);
         _pump.Run();
+    }
+
+    // ── 触摸支持（T41）────────────────────────────────────────────────────
+    //
+    // 为什么必须显式写：所在页面的 ScrollViewer 设了 PanningMode=VerticalOnly（for 触摸滚动），
+    // 触摸操作会被它当成 pan 手势优先消费。把 TouchDown 标记 Handled 后，手势不再向上冒泡到
+    // 滚动容器，本控件能拿到完整的按下/抬起。然后主动切换一次 IsChecked ——
+    // ToggleButton 自带的触摸→点击提升在 pan 竞争下不保证触发。
+
+    /// <inheritdoc/>
+    protected override void OnTouchDown(TouchEventArgs e)
+    {
+        base.OnTouchDown(e);
+        CaptureTouch(e.TouchDevice);
+        _pump.Run();
+        e.Handled = true;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnTouchUp(TouchEventArgs e)
+    {
+        base.OnTouchUp(e);
+        ReleaseTouchCapture(e.TouchDevice);
+
+        // 只有手指仍在控件范围内时才认作一次点击，避免"滑走时误切"。
+        var point = e.GetTouchPoint(this).Position;
+        if (point.X >= 0 && point.Y >= 0 && point.X <= ActualWidth && point.Y <= ActualHeight)
+        {
+            IsChecked = IsChecked != true;
+        }
+
+        _pump.Run();
+        e.Handled = true;
     }
 
     /// <inheritdoc/>

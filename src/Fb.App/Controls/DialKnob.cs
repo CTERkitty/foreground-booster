@@ -581,34 +581,76 @@ public sealed class DialKnob : FrameworkElement
         return Math.Atan2(dx, -dy) * 180.0 / Math.PI;
     }
 
-    /// <inheritdoc/>
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
-    {
-        base.OnMouseLeftButtonDown(e);
-        Focus();
+    // ── 触摸支持（T41）────────────────────────────────────────────────────
+    //
+    // 为什么必须单独写：WPF 会把 Touch 提升成鼠标事件，但那**只在元素没有显式处理触摸时**才发生。
+    // 一旦父级有 ScrollViewer 的 PanningMode（本项目的页面正为此设了 VerticalOnly），触摸手指的
+    // 移动会被滚动容器当作"pan 手势"吃掉，本控件就收不到 MouseMove → 旋钮拖不动。
+    // 这里显式接管 Touch 并标记 e.Handled，把触摸流从滚动手势里抢过来；
+    // 鼠标路径保持原样不动（桌面用户仍走 OnMouseXxx）。
 
-        _pump.Stop();          // 模板 cancelAnimationFrame(raf)：按下立刻掐断弹簧
-        _springing = false;
-        _velocity = 0.0;
-        _dragging = true;
-        _dragAnchor = AngleAt(e.GetPosition(this));
-        _dragBase = _angle;
-        _scale.Jump(1.0);
-        CaptureMouse();
-        Cursor = Cursors.SizeAll;
+    /// <inheritdoc/>
+    protected override void OnTouchDown(TouchEventArgs e)
+    {
+        base.OnTouchDown(e);
+        if (!_dragging)
+        {
+            BeginDrag(e.GetTouchPoint(this).Position);
+            CaptureTouch(e.TouchDevice);
+        }
+
         e.Handled = true;
     }
 
     /// <inheritdoc/>
-    protected override void OnMouseMove(MouseEventArgs e)
+    protected override void OnTouchMove(TouchEventArgs e)
     {
-        base.OnMouseMove(e);
-        if (!_dragging)
+        base.OnTouchMove(e);
+        if (_dragging)
         {
-            return;
+            ApplyDrag(e.GetTouchPoint(this).Position);
         }
 
-        var point = e.GetPosition(this);
+        e.Handled = true;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnTouchUp(TouchEventArgs e)
+    {
+        base.OnTouchUp(e);
+        if (_dragging)
+        {
+            EndDrag();
+        }
+
+        ReleaseTouchCapture(e.TouchDevice);
+        e.Handled = true;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnLostTouchCapture(TouchEventArgs e)
+    {
+        base.OnLostTouchCapture(e);
+        EndDrag();
+    }
+
+    /// <summary>开始一次拖动（鼠标与触摸共用）。<paramref name="point"/> 是控件内坐标。</summary>
+    private void BeginDrag(Point point)
+    {
+        Focus();
+        _pump.Stop();          // 模板 cancelAnimationFrame(raf)：按下立刻掐断弹簧
+        _springing = false;
+        _velocity = 0.0;
+        _dragging = true;
+        _dragAnchor = AngleAt(point);
+        _dragBase = _angle;
+        _scale.Jump(1.0);
+        Cursor = Cursors.SizeAll;
+    }
+
+    /// <summary>把拖动位置应用到角度与值（鼠标与触摸共用）。</summary>
+    private void ApplyDrag(Point point)
+    {
         var current = AngleAt(point);
         var delta = current - _dragAnchor;
         if (delta > 180.0)
@@ -631,6 +673,35 @@ public sealed class DialKnob : FrameworkElement
         // 值由角度决定（不是反过来）：这保证"按实际粒度吸附"与视觉位置永远一致。
         Value = ValueAtAngle(_angle);
         InvalidateVisual();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+
+        // 触摸被提升成鼠标事件时不要重复开始一次拖动（Touch 路径已接管）。
+        if (_dragging)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        BeginDrag(e.GetPosition(this));
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (!_dragging)
+        {
+            return;
+        }
+
+        ApplyDrag(e.GetPosition(this));
         e.Handled = true;
     }
 
@@ -878,14 +949,9 @@ public sealed class DialKnob : FrameworkElement
 
         dc.Pop();
 
-        // ④ 内阴影：inset 0 1px 1px rgba(255,255,255,.7)（顶部亮）+ inset 0 -2px 4px rgba(0,0,0,.08)（底部暗）
-        var topGloss = new LinearGradientBrush(
-            Color.FromArgb(178, 255, 255, 255),
-            Color.FromArgb(0, 255, 255, 255),
-            new Point(0.5, 0.0), new Point(0.5, 0.45));
-        topGloss.Freeze();
-        dc.DrawEllipse(null, new Pen(topGloss, 1.1), center, radius - 0.8, radius - 0.8);
-
+        // ④ 内阴影：inset 0 -2px 4px rgba(0,0,0,.08)（底部暗）
+        //    T41：顶部高光（inset 0 1px 1px rgba(255,255,255,.7)）按用户要求去掉 ——
+        //    它让旋钮看起来像有光源照射的实体按钮，与「纯净圆盘」的观感不符。
         var bottomShade = new LinearGradientBrush(
             Color.FromArgb(0, 0, 0, 0),
             Color.FromArgb(20, 0, 0, 0),
