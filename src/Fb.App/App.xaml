@@ -418,19 +418,24 @@
                 </Setter>
             </Style>
 
-            <!-- 「进度下载」清理按钮（T38，改写自设计模板 download-ring）：
-                 待发=胶囊（表面色底 + 文字色字 + 下载箭头）；松手后宽度/高度弹簧收缩成 58×58 圆，
-                 文字淡出、外圈进度环顺时针走满；满圈后圆体转成功色、箭头下沉淡出、一笔画出白勾；
-                 停约 1.2 秒由 VM 复位状态，尺寸弹簧舒展回胶囊。 -->
-            <!-- 「进度下载」清理按钮（T38 重写）：完全照设计模板 download-ring.html 的结构与数值。
-                 参数逐项对应模板 CSS：
-                   · 按钮 144×52，收缩成 58×58 圆
-                   · 进度环 76×76（**比圆大**，靠"不裁剪"溢出到圆外——这是模板的原始形态）
-                   · 按下 scale .94 / 100ms；收缩到圆 580ms 弹簧；环淡入 + 放大 0.84→1
-                   · 环走满 820ms ease-in-out；满圈转成功色并回弹 pop；箭头下沉淡出、白勾一笔画
-                   · 停 1.18s 后舒展回胶囊
-                 唯一改动：模板里的面色文字「下载」→「立即清理」，并去掉箭头下方的托盘横线（dr-tray）。
-                 ⚠ 环溢出圆外要求 Grid 不裁剪：本模板刻意不设 ClipToBounds。 -->
+            <!-- ============================================================
+                 T41 「进度下载」清理按钮（重写）
+                 改写自设计模板 download-ring.html，但**不复刻它的 JS 手写状态机** ——
+                 上一版把整个动画写在 OnRender + 自管理 Tween 里，状态与视觉两条独立的路，
+                 一旦某条路没走到（绑定回填、动画被截断）就"按了没反应"，打了十几轮补丁都没根治。
+
+                 本版结构：
+                   · 视觉全部在 ControlTemplate 里（胶囊 / 圆形 / 进度环 / 对勾 四个图层）
+                   · 状态由 DataTrigger 驱动 IsCleaning / CleanJustFinished
+                   · **尺寸动画放在 Style.Triggers**（不是 Template.Triggers）——
+                     Template.Triggers 里无 TargetName 的 Width 动画作用于模板根，实测完全不动
+                   · 进度环用项目已有的 RingArc 控件（Progress 0→1），不是手写 ArcSegment
+                     （WPF 的 ArcSegment 没有 SweepAngle 属性，那是 SVG 概念）
+
+                 时间线（与模板一致）：
+                   收缩 580ms 弹簧 → 环淡入 260ms + 放大 0.84→1 → 环走满 820ms
+                   → 成功色 + 白勾一笔画 → 停 1.18s → 舒展回胶囊 580ms
+                 ============================================================ -->
             <Style x:Key="DownloadRingButton" TargetType="Button">
                 <Setter Property="Width" Value="144" />
                 <Setter Property="Height" Value="52" />
@@ -439,353 +444,75 @@
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <!-- ClipToBounds 必须为 False：进度环 76 > 按钮圆 58，要能溢出到圆外 -->
-                            <Grid x:Name="Root" ClipToBounds="False" Background="Transparent">
+                            <!--
+                                静态图层。**所有状态动画都由 MemoryPanelView.xaml.cs 用代码驱动**
+                                （见 ApplyCleanState / PlayCleaning / PlayDone / PlayIdle）。
+
+                                为什么不写在 XAML 触发器里（逐项实测过的结论）：
+                                  ① ControlTemplate.Triggers 的 DataTrigger **Setter 生效**（曾把胶囊染红验证），
+                                     但同一触发器的 **EnterActions 里的 Storyboard 不执行** —— 文字不淡出、环不出现、尺寸不变；
+                                  ② Body.Width 是模板本地值，Trigger Setter 改不动（实测无效）；
+                                  ③ Style.Triggers 里无 TargetName 的 Width 动画作用于模板根，同样无效。
+                                直接对模板元素 BeginAnimation 是唯一稳定可验证的路。
+                            -->
+                            <Grid x:Name="Shell" ClipToBounds="False" Background="Transparent">
                                 <Grid.RenderTransform>
-                                    <TransformGroup>
-                                        <ScaleTransform x:Name="PressScale" ScaleX="1" ScaleY="1" />
-                                    </TransformGroup>
+                                    <ScaleTransform x:Name="PressScale" ScaleX="1" ScaleY="1" />
                                 </Grid.RenderTransform>
 
-                                <!-- ① 胶囊底板（待机） -->
-                                <Border x:Name="CapsulePlate" CornerRadius="26"
-                                        Background="{DynamicResource ChipBrush}"
-                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" />
+                                <!-- 收缩容器：代码把 Width/Height 从 144×52 动画到 58×58 -->
+                                <Grid x:Name="Body" Width="144" Height="52" ClipToBounds="False"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center">
 
-                                <!-- ② 圆形底板（清理中） -->
-                                <Ellipse x:Name="CirclePlate" Opacity="0"
-                                         Fill="{DynamicResource ChipBrush}"
-                                         Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1" />
+                                    <!-- ① 胶囊底（待机态） -->
+                                    <Border x:Name="Capsule" CornerRadius="26"
+                                            Background="{DynamicResource ChipBrush}"
+                                            BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" />
 
-                                <!-- ③ 成功圆（完成）：模板 ::before 的渐变底 + pop -->
-                                <Ellipse x:Name="OkPlate" Opacity="0" Fill="{DynamicResource SuccessBrush}" />
+                                    <!-- ② 圆形底（清理中 / 完成态）：固定 58×58，永远是正圆 -->
+                                    <Ellipse x:Name="Circle" Width="58" Height="58" Opacity="0"
+                                             Fill="{DynamicResource ChipBrush}"
+                                             Stroke="{DynamicResource ControlBorderBrush}" StrokeThickness="1"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
 
-                                <!-- ④ 进度环：76×76，比圆大，溢出到圆外（模板 .dr-ring 尺寸） -->
-                                <controls:RingArc x:Name="Ring" Width="76" Height="76" Progress="0" Thickness="3"
-                                                  Opacity="0" IsHitTestVisible="False"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  RenderTransformOrigin="0.5,0.5"
-                                                  TrackBrush="{DynamicResource ControlBorderBrush}"
-                                                  ProgressBrush="{DynamicResource AccentBrush}">
-                                    <controls:RingArc.RenderTransform>
-                                        <ScaleTransform x:Name="RingScale" ScaleX="0.84" ScaleY="0.84" />
-                                    </controls:RingArc.RenderTransform>
-                                </controls:RingArc>                                <!-- ⑥ 白勾（完成）：dasharray 26 → 0 一笔画 -->
-                                <Path x:Name="CheckMark" Width="22" Height="22" Opacity="0"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Stroke="White" StrokeThickness="2.5"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                      RenderTransformOrigin="0.5,0.5"
-                                      Data="M5.2,12.6 L9.8,17.2 L18.8,7.6">
-                                    <Path.RenderTransform>
-                                        <ScaleTransform x:Name="CheckScale" ScaleX="0.75" ScaleY="0.75" />
-                                    </Path.RenderTransform>
-                                </Path>
+                                    <!-- ③ 进度环 76×76（比圆大，溢出到圆外） -->
+                                    <controls:RingArc x:Name="Ring" Width="76" Height="76" Progress="0" Thickness="3"
+                                                      Opacity="0" IsHitTestVisible="False"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      RenderTransformOrigin="0.5,0.5"
+                                                      TrackBrush="{DynamicResource ControlBorderBrush}"
+                                                      ProgressBrush="{DynamicResource AccentBrush}">
+                                        <controls:RingArc.RenderTransform>
+                                            <ScaleTransform x:Name="RingScale" ScaleX="1" ScaleY="1" />
+                                        </controls:RingArc.RenderTransform>
+                                    </controls:RingArc>
 
-                                <!-- ⑦ 文字：模板 .dr-txt（max-width 60 → 0）。改成"立即清理" -->
-                                <TextBlock x:Name="IdleLabel" Text="立即清理"
-                                           FontSize="15" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           TextWrapping="NoWrap" />
-                            </Grid>
+                                    <!-- ④ 文字（待机态） -->
+                                    <ContentPresenter x:Name="Label"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
 
-                            <ControlTemplate.Triggers>
-                                <!-- 悬停：上浮 1px（模板 :hover translateY(-1px)） -->
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Trigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
-                                                                 To="1" Duration="0:0:0.1" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </Trigger.EnterActions>
-                                </Trigger>
-
-                                <!-- 按下：scale .94 / 100ms（模板 :active） -->
-                                <Trigger Property="IsPressed" Value="True">
-                                    <Trigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="PressScale" Storyboard.TargetProperty="ScaleX"
-                                                                 To="0.94" Duration="0:0:0.1">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <CubicEase EasingMode="EaseOut" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <DoubleAnimation Storyboard.TargetName="PressScale" Storyboard.TargetProperty="ScaleY"
-                                                                 To="0.94" Duration="0:0:0.1">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <CubicEase EasingMode="EaseOut" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </Trigger.EnterActions>
-                                    <Trigger.ExitActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="PressScale" Storyboard.TargetProperty="ScaleX"
-                                                                 To="1" Duration="0:0:0.58">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.4" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <DoubleAnimation Storyboard.TargetName="PressScale" Storyboard.TargetProperty="ScaleY"
-                                                                 To="1" Duration="0:0:0.58">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.4" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </Trigger.ExitActions>
-                                </Trigger>
-
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.6" />
-                                </Trigger>
-
-                                <!-- 清理中（模板 .is-load）：收成 58×58 圆 + 文字收掉 + 环淡入放大 + 箭头呼吸 -->
-                                <DataTrigger Binding="{Binding IsCleaning}" Value="True">
-                                    <DataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <!-- 收缩 580ms 弹簧（模板 transition width/height .58s spring） -->
-                                                <!-- 文字 max-width → 0（这里用 Opacity + 宽度动画近似） -->
-                                                <DoubleAnimation Storyboard.TargetName="IdleLabel" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.18" />
-                                                <!-- 底板交叉淡入 -->
-                                                <DoubleAnimation Storyboard.TargetName="CapsulePlate" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.34" />
-                                                <DoubleAnimation Storyboard.TargetName="CirclePlate" Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.34" />
-                                                <!-- 环：opacity .26s + scale .84→1 / .48s 弹簧（模板 .dr-ring） -->
-                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.26" BeginTime="0:0:0.2" />
-                                                <DoubleAnimation Storyboard.TargetName="RingScale" Storyboard.TargetProperty="ScaleX"
-                                                                 To="1" Duration="0:0:0.48" BeginTime="0:0:0.2">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.4" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <DoubleAnimation Storyboard.TargetName="RingScale" Storyboard.TargetProperty="ScaleY"
-                                                                 To="1" Duration="0:0:0.48" BeginTime="0:0:0.2">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.4" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <!-- 环走满 820ms ease-in-out -->
-                                                <DoubleAnimation Storyboard.TargetName="Ring"
-                                                                 Storyboard.TargetProperty="Progress"
-                                                                 From="0" To="1" Duration="0:0:0.82" BeginTime="0:0:0.28">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <CubicEase EasingMode="EaseInOut" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                </DataTrigger>
-
-                                <!-- 完成（模板 .is-done）：成功色 pop + 箭头下沉淡出 + 白勾一笔画 + 环退场 -->
-                                <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
-                                    <DataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                
-                                                <DoubleAnimation Storyboard.TargetName="CheckScale" Storyboard.TargetProperty="ScaleY"
-                                                                 To="1" Duration="0:0:0.5" BeginTime="0:0:0.03">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.4" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <DoubleAnimation Storyboard.TargetName="CheckMark"
-                                                                 Storyboard.TargetProperty="StrokeDashOffset"
-                                                                 To="0" Duration="0:0:0.3" BeginTime="0:0:0.04">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <CubicEase EasingMode="EaseOut" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                </DataTrigger>
-
-                                <!-- 回到待机：舒展回胶囊（模板复位） -->
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsCleaning}" Value="False" />
-                                        <Condition Binding="{Binding CleanJustFinished}" Value="False" />
-                                    </MultiDataTrigger.Conditions>
-                                    <MultiDataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                
-                                                
-                                                <DoubleAnimation Storyboard.TargetName="IdleLabel" Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.2" BeginTime="0:0:0.3" />
-                                                <DoubleAnimation Storyboard.TargetName="CapsulePlate" Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.3" BeginTime="0:0:0.2" />
-                                                <DoubleAnimation Storyboard.TargetName="CirclePlate" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.24" />
-                                                <DoubleAnimation Storyboard.TargetName="OkPlate" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.24" />
-                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.18" />
-                                                <DoubleAnimation Storyboard.TargetName="RingScale" Storyboard.TargetProperty="ScaleX"
-                                                                 To="0.84" Duration="0:0:0.18" />
-                                                <DoubleAnimation Storyboard.TargetName="RingScale" Storyboard.TargetProperty="ScaleY"
-                                                                 To="0.84" Duration="0:0:0.18" />
-                                                <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.16" />
-                                                <DoubleAnimation Storyboard.TargetName="CheckScale" Storyboard.TargetProperty="ScaleX"
-                                                                 To="0.75" Duration="0:0:0.16" />
-                                                <DoubleAnimation Storyboard.TargetName="CheckScale" Storyboard.TargetProperty="ScaleY"
-                                                                 To="0.75" Duration="0:0:0.16" />
-                                                <DoubleAnimation Storyboard.TargetName="Ring"
-                                                                 Storyboard.TargetProperty="Progress"
-                                                                 To="0" Duration="0:0:0.18" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </MultiDataTrigger.EnterActions>
-                                </MultiDataTrigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-                            <!-- T38：尺寸动画只能放在 Style.Triggers —— ControlTemplate.Triggers 里无 TargetName 的
-                     Width/Height 动画作用于模板根而不是 Button，实测完全不动（btnW 恒 144）。 -->
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsCleaning}" Value="True">
-                        <DataTrigger.EnterActions>
-                            <BeginStoryboard>
-                                <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.58">
-                                        <DoubleAnimation.EasingFunction>
-                                            <BackEase EasingMode="EaseOut" Amplitude="0.45" />
-                                        </DoubleAnimation.EasingFunction>
-                                    </DoubleAnimation>
-                                    <DoubleAnimation Storyboard.TargetProperty="Height" To="58" Duration="0:0:0.58">
-                                        <DoubleAnimation.EasingFunction>
-                                            <BackEase EasingMode="EaseOut" Amplitude="0.45" />
-                                        </DoubleAnimation.EasingFunction>
-                                    </DoubleAnimation>
-                                </Storyboard>
-                            </BeginStoryboard>
-                        </DataTrigger.EnterActions>
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding CleanJustFinished}" Value="True">
-                        <DataTrigger.EnterActions>
-                            <BeginStoryboard>
-                                <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetProperty="Width" To="58" Duration="0:0:0.2" />
-                                    <DoubleAnimation Storyboard.TargetProperty="Height" To="58" Duration="0:0:0.2" />
-                                </Storyboard>
-                            </BeginStoryboard>
-                        </DataTrigger.EnterActions>
-                    </DataTrigger>
-                    <MultiDataTrigger>
-                        <MultiDataTrigger.Conditions>
-                            <Condition Binding="{Binding IsCleaning}" Value="False" />
-                            <Condition Binding="{Binding CleanJustFinished}" Value="False" />
-                        </MultiDataTrigger.Conditions>
-                        <MultiDataTrigger.EnterActions>
-                            <BeginStoryboard>
-                                <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetProperty="Width" To="144" Duration="0:0:0.58">
-                                        <DoubleAnimation.EasingFunction>
-                                            <BackEase EasingMode="EaseOut" Amplitude="0.45" />
-                                        </DoubleAnimation.EasingFunction>
-                                    </DoubleAnimation>
-                                    <DoubleAnimation Storyboard.TargetProperty="Height" To="52" Duration="0:0:0.58">
-                                        <DoubleAnimation.EasingFunction>
-                                            <BackEase EasingMode="EaseOut" Amplitude="0.45" />
-                                        </DoubleAnimation.EasingFunction>
-                                    </DoubleAnimation>
-                                </Storyboard>
-                            </BeginStoryboard>
-                        </MultiDataTrigger.EnterActions>
-                    </MultiDataTrigger>
-                </Style.Triggers></Style>
-
-            <!-- 「纸飞机」清理按钮（T37，改写自设计模板 send-fly）：
-                 胶囊 + 蓝色渐变 + 前置纸飞机图标；按下压扁（scale .94/.91）。
-                 清理中的形态由外层切换到彗星环（见 MemoryPanelView），本样式只管待发态。 -->
-            <Style x:Key="SendFlyButton" TargetType="Button">
-                <Setter Property="Height" Value="52" />
-                <Setter Property="MinWidth" Value="146" />
-                <Setter Property="FontSize" Value="15" />
-                <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
-                <Setter Property="Cursor" Value="Hand" />
-                <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="Button">
-                            <Grid>
-                                <Border x:Name="Bd" CornerRadius="26" Background="{DynamicResource AccentGradient}"
-                                        BorderBrush="{DynamicResource CapsuleAccentBorderBrush}" BorderThickness="1"
-                                        RenderTransformOrigin="0.5,0.5">
-                                    <Border.RenderTransform>
-                                        <TransformGroup>
-                                            <ScaleTransform />
-                                        </TransformGroup>
-                                    </Border.RenderTransform>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <!-- 纸飞机：一个朝右上方的三角箭头 -->
-                                        <Path Data="M1,9 L19,1 L11,19 L9,11 Z" Stretch="Uniform" Width="17" Height="17"
-                                              Fill="{DynamicResource OnAccentTextBrush}" Margin="0,0,8,0"
-                                              VerticalAlignment="Center" />
-                                        <ContentPresenter VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Border>
+                                    <!-- ⑤ 白色对勾（完成态）：StrokeDashOffset 20→0 一笔画 -->
+                                    <Path x:Name="Check" Width="24" Height="24" Opacity="0"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Stroke="White" StrokeThickness="2.6"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          StrokeDashArray="20 20" StrokeDashOffset="20"
+                                          RenderTransformOrigin="0.5,0.5"
+                                          Data="M5.2,12.6 L9.8,17.2 L18.8,7.6">
+                                        <Path.RenderTransform>
+                                            <ScaleTransform x:Name="CheckScale" ScaleX="1" ScaleY="1" />
+                                        </Path.RenderTransform>
+                                    </Path>
+                                </Grid>
                             </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
-                                </Trigger>
-                                <!-- 按下压扁：与胶囊按钮同一套属性路径动画写法（TransformGroup 子项不能直接 TargetName） -->
-                                <Trigger Property="IsPressed" Value="True">
-                                    <Trigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="Bd"
-                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
-                                                                 To="0.94" Duration="0:0:0.1" />
-                                                <DoubleAnimation Storyboard.TargetName="Bd"
-                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
-                                                                 To="0.91" Duration="0:0:0.1" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </Trigger.EnterActions>
-                                    <Trigger.ExitActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="Bd"
-                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
-                                                                 To="1" Duration="0:0:0.42">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.5" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                                <DoubleAnimation Storyboard.TargetName="Bd"
-                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
-                                                                 To="1" Duration="0:0:0.42">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <BackEase EasingMode="EaseOut" Amplitude="0.5" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </Trigger.ExitActions>
-                                </Trigger>
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.55" />
+                                    <Setter TargetName="Capsule" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -865,6 +592,135 @@
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
                                     <Setter Property="Cursor" Value="Arrow" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- ============================================================
+                 T41 墨滴开关（InkSwitch）
+                 全部视觉写在 ControlTemplate 里，状态由 Trigger 驱动 ——
+                 IsChecked 一变，Setter/Storyboard 自动生效，不存在"忘记同步视觉"的可能。
+                 （上一版把视觉画在 OnRender 里、用自管理 Tween 记滑钮位置，
+                   绑定回填时 Tween 不更新 → 按了没反应。教训见 InkSwitch.cs 注释。）
+
+                 模板数值沿用设计稿：轨道 84×46、圆角 23、滑钮 36、内缩 5、行程 38。
+                 ============================================================ -->
+            <Style x:Key="InkSwitchStyle" TargetType="controls:InkSwitch">
+                <Setter Property="Width" Value="84" />
+                <Setter Property="Height" Value="46" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="controls:InkSwitch">
+                            <Grid x:Name="Root">
+                                <!-- 轨道底：未开启时的浅灰胶囊（用现成的 ChipBrush，双主题自动跟随） -->
+                                <Border x:Name="Track" CornerRadius="23"
+                                        Background="{DynamicResource ChipBrush}" />
+                                <!-- 墨面：开启时从左端圆形扩张铺满整条轨道 -->
+                                <Border x:Name="Fill" CornerRadius="23"
+                                        Background="{DynamicResource AccentBrush}" ClipToBounds="True">
+                                    <Border.Clip>
+                                        <EllipseGeometry x:Name="FillClip" Center="23,23" RadiusX="0" RadiusY="0" />
+                                    </Border.Clip>
+                                </Border>
+                                <!-- 滑钮 -->
+                                <Border x:Name="Knob" Width="36" Height="36" CornerRadius="18"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="5,0,0,0"
+                                        Background="{DynamicResource CardBrush}"
+                                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform x:Name="KnobShift" X="0" />
+                                    </Border.RenderTransform>
+                                    <!-- 中央墨点（关闭时可见，开启后缩到 0） -->
+                                    <Ellipse x:Name="Teardrop" Width="8" Height="8"
+                                             Fill="{DynamicResource AccentBrush}"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform>
+                                            <ScaleTransform x:Name="TeardropScale" ScaleX="1" ScaleY="1" />
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+                                </Border>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <!-- 开启：滑钮右移 38 + 墨面扩满 + 墨点消失 -->
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="KnobShift"
+                                                                 Storyboard.TargetProperty="X"
+                                                                 To="38" Duration="0:0:0.52">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.45" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="FillClip"
+                                                                 Storyboard.TargetProperty="RadiusX"
+                                                                 To="80" Duration="0:0:0.64">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <CubicEase EasingMode="EaseOut" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="FillClip"
+                                                                 Storyboard.TargetProperty="RadiusY"
+                                                                 To="80" Duration="0:0:0.64">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <CubicEase EasingMode="EaseOut" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="TeardropScale"
+                                                                 Storyboard.TargetProperty="ScaleX"
+                                                                 To="0" Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetName="TeardropScale"
+                                                                 Storyboard.TargetProperty="ScaleY"
+                                                                 To="0" Duration="0:0:0.22" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                    <!-- 关闭：滑钮左移 + 墨面收缩 + 墨点回来 -->
+                                    <Trigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="KnobShift"
+                                                                 Storyboard.TargetProperty="X"
+                                                                 To="0" Duration="0:0:0.52">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.45" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="FillClip"
+                                                                 Storyboard.TargetProperty="RadiusX"
+                                                                 To="0" Duration="0:0:0.46">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <CubicEase EasingMode="EaseIn" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="FillClip"
+                                                                 Storyboard.TargetProperty="RadiusY"
+                                                                 To="0" Duration="0:0:0.46">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <CubicEase EasingMode="EaseIn" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="TeardropScale"
+                                                                 Storyboard.TargetProperty="ScaleX"
+                                                                 To="1" Duration="0:0:0.42" BeginTime="0:0:0.26" />
+                                                <DoubleAnimation Storyboard.TargetName="TeardropScale"
+                                                                 Storyboard.TargetProperty="ScaleY"
+                                                                 To="1" Duration="0:0:0.42" BeginTime="0:0:0.26" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.ExitActions>
+                                </Trigger>
+                                <!-- 悬停：滑钮外圈淡淡的主色光晕 -->
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Knob" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Root" Property="Opacity" Value="0.5" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>

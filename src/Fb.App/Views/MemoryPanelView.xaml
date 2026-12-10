@@ -160,9 +160,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- 左：内存使用率阈值（无底色，融入大卡片） -->
+                        <!-- 左：内存使用率阈值（无底色、无描边，完全融入大卡片） -->
                         <Border Grid.Column="0" Background="Transparent"
-                                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1"
                                 CornerRadius="16" Padding="14,14,14,14" Margin="0,0,8,0">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock Text="内存使用率达到阈值时清理" HorizontalAlignment="Center"
@@ -183,19 +182,16 @@
                                                    MutedBrush="{DynamicResource TextDimBrush}"
                                                    LineBrush="{DynamicResource ControlBorderBrush}" />
 
+                                <!-- T41：视觉全在 App.xaml 的 InkSwitchStyle 模板里，这里只绑状态。 -->
                                 <controls:InkSwitch x:Name="ThresholdToggle"
+                                                    Style="{StaticResource InkSwitchStyle}"
                                                     HorizontalAlignment="Center" Margin="0,8,0,0"
-                                                    IsChecked="{Binding ThresholdEnabled, Mode=TwoWay}"
-                                                    AccentBrush="{DynamicResource AccentBrush}"
-                                                    SurfaceBrush="{DynamicResource CardBrush}"
-                                                    RailSourceBrush="{DynamicResource TextBrush}"
-                                                    LineBrush="{DynamicResource ControlBorderBrush}" />
+                                                    IsChecked="{Binding ThresholdEnabled, Mode=TwoWay}" />
                             </StackPanel>
                         </Border>
 
-                        <!-- 右：固定间隔（无底色，融入大卡片） -->
+                        <!-- 右：固定间隔（无底色、无描边，完全融入大卡片） -->
                         <Border Grid.Column="1" Background="Transparent"
-                                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1"
                                 CornerRadius="16" Padding="14,14,14,14" Margin="8,0,0,0">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock Text="按固定间隔自动清理" HorizontalAlignment="Center"
@@ -217,12 +213,9 @@
                                                    LineBrush="{DynamicResource ControlBorderBrush}" />
 
                                 <controls:InkSwitch x:Name="IntervalToggle"
+                                                    Style="{StaticResource InkSwitchStyle}"
                                                     HorizontalAlignment="Center" Margin="0,8,0,0"
-                                                    IsChecked="{Binding IntervalEnabled, Mode=TwoWay}"
-                                                    AccentBrush="{DynamicResource AccentBrush}"
-                                                    SurfaceBrush="{DynamicResource CardBrush}"
-                                                    RailSourceBrush="{DynamicResource TextBrush}"
-                                                    LineBrush="{DynamicResource ControlBorderBrush}" />
+                                                    IsChecked="{Binding IntervalEnabled, Mode=TwoWay}" />
                             </StackPanel>
                         </Border>
                     </Grid>

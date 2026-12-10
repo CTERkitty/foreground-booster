@@ -1,9 +1,12 @@
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using Fb.App.Controls;
 using Fb.App.ViewModels;
 
 namespace Fb.App.Views;
@@ -30,7 +33,10 @@ public partial class MemoryPanelView : UserControl
         {
             BuildLiquid();
             ApplyVisibility(IsVisible);
+            HookCleanAnimation();
         };
+
+        DataContextChanged += (_, _) => HookCleanAnimation();
     }
 
     /// <summary>
@@ -56,10 +62,225 @@ public partial class MemoryPanelView : UserControl
         }
     }
 
+    // ── T41：清理按钮动画（代码驱动）───────────────────────────────────────
+    //
+    // 为什么全部写在代码里，而不是 XAML 触发器（改造时逐项实测的结论）：
+    //   ① ControlTemplate.Triggers 的 DataTrigger 的 **Setter 会生效**（把胶囊染红验证过），
+    //      但同一触发器的 **EnterActions 里的 Storyboard 不执行** —— 文字不淡出、环不出现、尺寸不变；
+    //   ② Body.Width 是模板本地值，Trigger Setter 改不动；
+    //   ③ Style.Triggers 里无 TargetName 的 Width 动画作用于模板根，同样无效。
+    // 直接对模板元素 BeginAnimation 是唯一稳定可验证的路。
+    //
+    // 时间线与设计模板 download-ring 一致：
+    //   收缩 580ms 弹簧 → 环淡入 260ms + 放大 (.84→1) → 环走满 820ms
+    //   → 成功色 + 白勾一笔画 → 停 1.18s（VM 侧）→ 舒展回胶囊 580ms
+
+    private MemoryPanelViewModel? _cleanVm;
+    private bool _cleanPartResolved;
+
+    private Grid? _shell;
+    private Grid? _body;
+    private Border? _capsule;
+    private Ellipse? _circle;
+    private RingArc? _ring;
+    private ScaleTransform? _ringScale;
+    private FrameworkElement? _label;
+    private Path? _check;
+    private ScaleTransform? _checkScale;
+    private ScaleTransform? _pressScale;
+
+    private void HookCleanAnimation()
+    {
+        if (DataContext is not MemoryPanelViewModel vm)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(vm, _cleanVm))
+        {
+            if (_cleanVm is not null)
+            {
+                _cleanVm.PropertyChanged -= OnCleanVmPropertyChanged;
+            }
+
+            _cleanVm = vm;
+            _cleanVm.PropertyChanged += OnCleanVmPropertyChanged;
+        }
+
+        ResolveCleanParts();
+        ApplyCleanState(animate: false);
+    }
+
+    private void OnCleanVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MemoryPanelViewModel.IsCleaning)
+            or nameof(MemoryPanelViewModel.CleanJustFinished))
+        {
+            ApplyCleanState(animate: true);
+        }
+    }
+
+    /// <summary>取模板部件。模板换掉或还没应用时返回 false，下次状态变化会再试。</summary>
+    private bool ResolveCleanParts()
+    {
+        if (_cleanPartResolved &&
+            _body is not null && _capsule is not null && _circle is not null && _ring is not null)
+        {
+            return true;
+        }
+
+        CleanButton.ApplyTemplate();
+
+        _shell = CleanButton.Template?.FindName("Shell", CleanButton) as Grid;
+        _body = CleanButton.Template?.FindName("Body", CleanButton) as Grid;
+        _capsule = CleanButton.Template?.FindName("Capsule", CleanButton) as Border;
+        _circle = CleanButton.Template?.FindName("Circle", CleanButton) as Ellipse;
+        _ring = CleanButton.Template?.FindName("Ring", CleanButton) as RingArc;
+        _label = CleanButton.Template?.FindName("Label", CleanButton) as FrameworkElement;
+        _check = CleanButton.Template?.FindName("Check", CleanButton) as Path;
+        _ringScale = CleanButton.Template?.FindName("RingScale", CleanButton) as ScaleTransform;
+        _checkScale = CleanButton.Template?.FindName("CheckScale", CleanButton) as ScaleTransform;
+        _pressScale = CleanButton.Template?.FindName("PressScale", CleanButton) as ScaleTransform;
+
+        _cleanPartResolved = _body is not null && _capsule is not null && _circle is not null && _ring is not null;
+        return _cleanPartResolved;
+    }
+
+    /// <summary>按当前 VM 状态落到对应形态。<paramref name="animate"/> = false 时瞬间落位（首帧）。</summary>
+    private void ApplyCleanState(bool animate)
+    {
+        if (!ResolveCleanParts())
+        {
+            Debug.WriteLine("[clean-anim] 模板部件未取到，跳过");
+            return;
+        }
+
+        var vm = _cleanVm;
+        var cleaning = vm?.IsCleaning == true;
+        var done = vm?.CleanJustFinished == true;
+
+        if (done)
+        {
+            PlayDone(animate);
+        }
+        else if (cleaning)
+        {
+            PlayCleaning(animate);
+        }
+        else
+        {
+            PlayIdle(animate);
+        }
+    }
+
+    private void PlayCleaning(bool animate)
+    {
+        var ms = animate ? 1.0 : 0.0;
+
+        Animate(_body!, FrameworkElement.WidthProperty, 58, 580 * ms, Spring(ms));
+        Animate(_body!, FrameworkElement.HeightProperty, 58, 580 * ms, Spring(ms));
+        Animate(_label!, UIElement.OpacityProperty, 0, 180 * ms);
+        Animate(_capsule!, UIElement.OpacityProperty, 0, 340 * ms);
+        Animate(_circle!, UIElement.OpacityProperty, 1, 340 * ms);
+        Animate(_check!, UIElement.OpacityProperty, 0, 120 * ms);
+        Animate(_check!, Shape.StrokeDashOffsetProperty, 20, 120 * ms);
+        Animate(_checkScale!, ScaleTransform.ScaleXProperty, 1, 120 * ms);
+        Animate(_checkScale!, ScaleTransform.ScaleYProperty, 1, 120 * ms);
+        Animate(_ring!, UIElement.OpacityProperty, 1, 260 * ms, beginMs: 200 * ms);
+        Animate(_ringScale!, ScaleTransform.ScaleXProperty, 1, 480 * ms, Spring(ms), 200 * ms);
+        Animate(_ringScale!, ScaleTransform.ScaleYProperty, 1, 480 * ms, Spring(ms), 200 * ms);
+        Animate(_ring!, RingArc.ProgressProperty, 1, 820 * ms, new CubicEase { EasingMode = EasingMode.EaseInOut }, 280 * ms);
+
+        // 清理中圆底用中性色（成功色只在完成态出现）
+        _circle!.Fill = (Brush)FindResource("ChipBrush");
+        _circle.Stroke = (Brush)FindResource("ControlBorderBrush");
+    }
+
+    private void PlayDone(bool animate)
+    {
+        var ms = animate ? 1.0 : 0.0;
+
+        Animate(_body!, FrameworkElement.WidthProperty, 58, 160 * ms);
+        Animate(_body!, FrameworkElement.HeightProperty, 58, 160 * ms);
+        Animate(_label!, UIElement.OpacityProperty, 0, 120 * ms);
+        Animate(_capsule!, UIElement.OpacityProperty, 0, 120 * ms);
+        Animate(_circle!, UIElement.OpacityProperty, 1, 120 * ms);
+        Animate(_ring!, UIElement.OpacityProperty, 0, 300 * ms);
+        Animate(_ringScale!, ScaleTransform.ScaleXProperty, 1.2, 460 * ms);
+        Animate(_ringScale!, ScaleTransform.ScaleYProperty, 1.2, 460 * ms);
+        Animate(_check!, UIElement.OpacityProperty, 1, 120 * ms, beginMs: 30 * ms);
+        Animate(_checkScale!, ScaleTransform.ScaleXProperty, 1, 500 * ms, Spring(ms), 30 * ms);
+        Animate(_checkScale!, ScaleTransform.ScaleYProperty, 1, 500 * ms, Spring(ms), 30 * ms);
+        Animate(_check!, Shape.StrokeDashOffsetProperty, 0, 300 * ms, new CubicEase { EasingMode = EasingMode.EaseOut }, 40 * ms);
+
+        var success = (Brush)FindResource("SuccessBrush");
+        _circle!.Fill = success;
+        _circle.Stroke = success;
+    }
+
+    private void PlayIdle(bool animate)
+    {
+        var ms = animate ? 1.0 : 0.0;
+
+        Animate(_body!, FrameworkElement.WidthProperty, 144, 580 * ms, Spring(ms));
+        Animate(_body!, FrameworkElement.HeightProperty, 52, 580 * ms, Spring(ms));
+        Animate(_label!, UIElement.OpacityProperty, 1, 260 * ms, beginMs: 200 * ms);
+        Animate(_capsule!, UIElement.OpacityProperty, 1, 260 * ms, beginMs: 200 * ms);
+        Animate(_circle!, UIElement.OpacityProperty, 0, 180 * ms);
+        Animate(_ring!, UIElement.OpacityProperty, 0, 180 * ms);
+        Animate(_ringScale!, ScaleTransform.ScaleXProperty, 1, 180 * ms);
+        Animate(_ringScale!, ScaleTransform.ScaleYProperty, 1, 180 * ms);
+        Animate(_ring!, RingArc.ProgressProperty, 0, 160 * ms);
+        Animate(_check!, UIElement.OpacityProperty, 0, 160 * ms);
+        Animate(_check!, Shape.StrokeDashOffsetProperty, 20, 160 * ms);
+        Animate(_checkScale!, ScaleTransform.ScaleXProperty, 1, 160 * ms);
+        Animate(_checkScale!, ScaleTransform.ScaleYProperty, 1, 160 * ms);
+
+        _circle!.Fill = (Brush)FindResource("ChipBrush");
+        _circle.Stroke = (Brush)FindResource("ControlBorderBrush");
+    }
+
+    /// <summary>往目标属性上叠一个新动画。durationMs = 0 表示立刻落位（首帧/关闭动效）。</summary>
+    private static void Animate(
+        DependencyObject target,
+        DependencyProperty property,
+        double to,
+        double durationMs,
+        IEasingFunction? ease = null,
+        double beginMs = 0)
+    {
+        var animation = new DoubleAnimation
+        {
+            To = to,
+            Duration = TimeSpan.FromMilliseconds(Math.Max(0, durationMs)),
+            EasingFunction = ease,
+            BeginTime = TimeSpan.FromMilliseconds(Math.Max(0, beginMs)),
+            FillBehavior = FillBehavior.HoldEnd,
+        };
+
+        switch (target)
+        {
+            case UIElement ui:
+                ui.BeginAnimation(property, animation);
+                break;
+            case Animatable animatable:
+                animatable.BeginAnimation(property, animation);
+                break;
+            default:
+                throw new ArgumentException("目标不是可动画对象", nameof(target));
+        }
+    }
+
+    private static BackEase Spring(double scale) => new()
+    {
+        EasingMode = EasingMode.EaseOut,
+        Amplitude = 0.45,
+    };
+
     // ── T37：液体进度胶囊 ──────────────────────────────────────────────────
     //
     // 波浪是两条相位错开的填色正弦（宽 = 罐体两倍，高 22），横向线性平移循环：
-    // 前浪 2.2s、后浪 3.1s（照设计模板的 lp-wave-f / lp-wave-b），方向相反。
+    // 前浪 2.2s、后浪 3.1s（照设计模板 lp-wave-f / lp-wave-b），方向相反。
     // 几何用代码生成而不是写死 Path 字符串：波长/振幅想调就调，也不用维护一长串坐标。
 
     private void BuildLiquid()

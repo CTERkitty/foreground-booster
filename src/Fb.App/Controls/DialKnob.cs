@@ -911,17 +911,18 @@ public sealed class DialKnob : FrameworkElement
         DrawSoftShadow(dc, new Point(center.X, center.Y + 10.0), radius + 6.0, 22.0, 0.35);
 
         // ② 面：radial-gradient(circle at 50% 30%, color-mix(surface,#fff 30%), surface 60%)
-        var highlight = Mix(surface, Colors.White, 30.0 / 130.0);
+        //    T41：按用户要求去掉浅色高光 —— 原来顶心被提亮 30%（highlight），看着像有顶光。
+        //    现在用纯 surface 平铺，只保留极轻微的中心上移（保持圆盘的立体感但不发光）。
         var faceBrush = new RadialGradientBrush
         {
             MappingMode = BrushMappingMode.Absolute,
-            Center = new Point(center.X, center.Y - (radius * 0.2)), // 50%/30% → 圆心上方 20%R
+            Center = new Point(center.X, center.Y - (radius * 0.2)),
             GradientOrigin = new Point(center.X, center.Y - (radius * 0.2)),
             RadiusX = radius * 0.86,
             RadiusY = radius * 0.86,
         };
-        faceBrush.GradientStops.Add(new GradientStop(highlight, 0.0));
-        faceBrush.GradientStops.Add(new GradientStop(surface, 0.6));
+        faceBrush.GradientStops.Add(new GradientStop(surface, 0.0));
+        faceBrush.GradientStops.Add(new GradientStop(surface, 1.0));
         faceBrush.Freeze();
         dc.DrawEllipse(faceBrush, null, center, radius, radius);
 
@@ -938,20 +939,13 @@ public sealed class DialKnob : FrameworkElement
             dc.DrawGeometry(bodyBrush, null, body);
         }
 
-        if (texture.Ring is { } ring)
-        {
-            // color-mix(in srgb, text 6%, transparent)
-            var ringColor = Color.FromArgb((byte)(255 * 0.06), text.R, text.G, text.B);
-            var ringBrush = new SolidColorBrush(ringColor);
-            ringBrush.Freeze();
-            dc.DrawGeometry(ringBrush, null, ring);
-        }
+        // T41：内圈纹理环已按用户要求去掉（那圈浅色环看着像高光残留）。
+        // 只保留面板的细放射纹理（texture.Body），它在圆内且颜色极淡。
 
         dc.Pop();
 
         // ④ 内阴影：inset 0 -2px 4px rgba(0,0,0,.08)（底部暗）
-        //    T41：顶部高光（inset 0 1px 1px rgba(255,255,255,.7)）按用户要求去掉 ——
-        //    它让旋钮看起来像有光源照射的实体按钮，与「纯净圆盘」的观感不符。
+        //    T41：顶部高光与内侧环光已按用户要求全部去掉 —— 旋钮看起来必须是一块纯净的哑光圆盘。
         var bottomShade = new LinearGradientBrush(
             Color.FromArgb(0, 0, 0, 0),
             Color.FromArgb(20, 0, 0, 0),
