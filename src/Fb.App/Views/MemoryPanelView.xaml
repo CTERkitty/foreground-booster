@@ -139,25 +139,96 @@
                 </StackPanel>
             </Border>
 
-            <!-- ================= 自动清理 ================= -->
+            <!-- ================= 自动清理 =================
+                 用户要求（2026-12-10）：两个 Slider + 两个 CheckBox → 换成
+                 「咔哒旋钮」(DialKnob) + 「墨滴开关」(InkSwitch)。布局要点：
+                   * 两个控件在同一张大卡片内，并排**左右等分**（两个 * 列）
+                   * 每个控件在**各自的子卡片**内左右上下居中
+                   * 标题在控件**上方**
+                   * 原来两个 CheckBox → 墨滴开关，且每个开关留在**自己那张子卡片内**
+                   * 文案简短（一段，不长句）
+                 绑定名一个都没变（ThresholdPercent / IntervalMinutes /
+                 ThresholdEnabled / IntervalEnabled），所以 VM、持久化、门禁全部不动。
+                 颜色一律 DynamicResource：本项目双主题切换靠换 MergedDictionary。 -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="自动清理" Style="{StaticResource SectionTitle}" />
 
-                    <CheckBox Content="内存使用率达到阈值时自动清理"
-                              IsChecked="{Binding ThresholdEnabled, Mode=TwoWay}" />
-                    <Slider Minimum="60" Maximum="95" TickFrequency="1" IsSnapToTickEnabled="True"
-                            Value="{Binding ThresholdPercent, Mode=TwoWay}" Margin="0,4,0,0" />
-                    <TextBlock Text="{Binding ThresholdText}" Style="{StaticResource DimText}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                    <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,16,0,14" />
+                        <!-- 左：内存使用率阈值 -->
+                        <Border Grid.Column="0" Background="{DynamicResource CardAltBrush}"
+                                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1"
+                                CornerRadius="16" Padding="14,14,14,14" Margin="0,0,8,0">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="内存使用率达到阈值时清理" HorizontalAlignment="Center"
+                                           FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2"
+                                           Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="拖动旋钮调节" HorizontalAlignment="Center"
+                                           Style="{StaticResource DimText}" Margin="0,0,0,6" />
 
-                    <CheckBox Content="按固定间隔自动清理"
-                              IsChecked="{Binding IntervalEnabled, Mode=TwoWay}" />
-                    <Slider Minimum="{Binding Source={x:Static core:MemoryCleanOptions.MinIntervalMinutes}, Mode=OneTime}"
-                            Maximum="{Binding Source={x:Static core:MemoryCleanOptions.MaxIntervalMinutes}, Mode=OneTime}"
-                            TickFrequency="5" IsSnapToTickEnabled="True"
-                            Value="{Binding IntervalMinutes, Mode=TwoWay}" Margin="0,4,0,0" />
+                                <controls:DialKnob x:Name="ThresholdDial"
+                                                   HorizontalAlignment="Center"
+                                                   Value="{Binding ThresholdPercent, Mode=TwoWay}"
+                                                   Minimum="{Binding Source={x:Static core:MemoryCleanOptions.MinThresholdPercent}, Mode=OneTime}"
+                                                   Maximum="{Binding Source={x:Static core:MemoryCleanOptions.MaxThresholdPercent}, Mode=OneTime}"
+                                                   Step="1" Unit="%"
+                                                   AccentBrush="{DynamicResource AccentBrush}"
+                                                   SurfaceBrush="{DynamicResource CardBrush}"
+                                                   TextBrush="{DynamicResource TextBrush}"
+                                                   MutedBrush="{DynamicResource TextDimBrush}"
+                                                   LineBrush="{DynamicResource ControlBorderBrush}" />
+
+                                <controls:InkSwitch x:Name="ThresholdToggle"
+                                                    HorizontalAlignment="Center" Margin="0,8,0,0"
+                                                    IsChecked="{Binding ThresholdEnabled, Mode=TwoWay}"
+                                                    AccentBrush="{DynamicResource AccentBrush}"
+                                                    SurfaceBrush="{DynamicResource CardBrush}"
+                                                    RailSourceBrush="{DynamicResource TextBrush}"
+                                                    LineBrush="{DynamicResource ControlBorderBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 右：固定间隔 -->
+                        <Border Grid.Column="1" Background="{DynamicResource CardAltBrush}"
+                                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1"
+                                CornerRadius="16" Padding="14,14,14,14" Margin="8,0,0,0">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="按固定间隔自动清理" HorizontalAlignment="Center"
+                                           FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2"
+                                           Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="拖动旋钮调节" HorizontalAlignment="Center"
+                                           Style="{StaticResource DimText}" Margin="0,0,0,6" />
+
+                                <controls:DialKnob x:Name="IntervalDial"
+                                                   HorizontalAlignment="Center"
+                                                   Value="{Binding IntervalMinutes, Mode=TwoWay}"
+                                                   Minimum="{Binding Source={x:Static core:MemoryCleanOptions.MinIntervalMinutes}, Mode=OneTime}"
+                                                   Maximum="{Binding Source={x:Static core:MemoryCleanOptions.MaxIntervalMinutes}, Mode=OneTime}"
+                                                   Step="1" Unit="分钟"
+                                                   AccentBrush="{DynamicResource AccentBrush}"
+                                                   SurfaceBrush="{DynamicResource CardBrush}"
+                                                   TextBrush="{DynamicResource TextBrush}"
+                                                   MutedBrush="{DynamicResource TextDimBrush}"
+                                                   LineBrush="{DynamicResource ControlBorderBrush}" />
+
+                                <controls:InkSwitch x:Name="IntervalToggle"
+                                                    HorizontalAlignment="Center" Margin="0,8,0,0"
+                                                    IsChecked="{Binding IntervalEnabled, Mode=TwoWay}"
+                                                    AccentBrush="{DynamicResource AccentBrush}"
+                                                    SurfaceBrush="{DynamicResource CardBrush}"
+                                                    RailSourceBrush="{DynamicResource TextBrush}"
+                                                    LineBrush="{DynamicResource ControlBorderBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- 状态说明保留原有绑定（短句，不占布局主体） -->
+                    <TextBlock Text="{Binding ThresholdText}" Style="{StaticResource DimText}" Margin="0,14,0,0" />
                     <TextBlock Text="{Binding IntervalText}" Style="{StaticResource DimText}" />
                     <TextBlock Text="{Binding CooldownText}" Style="{StaticResource DimText}" />
 
