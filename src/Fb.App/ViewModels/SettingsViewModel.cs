@@ -155,6 +155,7 @@ public sealed class SettingsViewModel : ObservableObject
             if (ShellServices.TrySetAutoStart(value, out var message, _autoStartRunAsAdmin))
             {
                 AutoStartStatus = message;
+                InvalidateAutoStartDiagnostics();
                 return;
             }
 
@@ -162,6 +163,7 @@ public sealed class SettingsViewModel : ObservableObject
             _autoStartEnabled = ShellServices.IsAutoStartEnabled();
             OnPropertyChanged(nameof(AutoStartEnabled));
             AutoStartStatus = message;
+            InvalidateAutoStartDiagnostics();
         }
     }
 
@@ -188,6 +190,7 @@ public sealed class SettingsViewModel : ObservableObject
                 AutoStartStatus = value
                     ? "已记住「管理员权限自启」档位，打开上面的开关后生效。"
                     : "已记住「普通权限自启」档位，打开上面的开关后生效。";
+                InvalidateAutoStartDiagnostics();
                 return;
             }
 
@@ -196,6 +199,7 @@ public sealed class SettingsViewModel : ObservableObject
                 AutoStartStatus = message;
                 _autoStartEnabled = ShellServices.IsAutoStartEnabled();
                 OnPropertyChanged(nameof(AutoStartEnabled));
+                InvalidateAutoStartDiagnostics();
                 return;
             }
 
@@ -205,6 +209,7 @@ public sealed class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(AutoStartRunAsAdmin));
             _settings.Update(s => s with { AutoStartRunAsAdmin = _autoStartRunAsAdmin });
             AutoStartStatus = message;
+            InvalidateAutoStartDiagnostics();
         }
     }
 
@@ -450,9 +455,99 @@ public sealed class SettingsViewModel : ObservableObject
 
     /// <summary>
     /// 登录计划任务若还指着旧路径，在设置页直接说清怎么办。
-    /// 只算一次（要读 Task Scheduler 的 COM），之后缓存。
+    /// 与 <see cref="AutoStartWarning"/> 共用同一份"代数"缓存：自愈改过自启之后要重算。
     /// </summary>
-    public string AutoStartTaskHint => _autoStartTaskHint ??= ComputeAutoStartTaskHint();
+    public string AutoStartTaskHint
+    {
+        get
+        {
+            if (_autoStartTaskHint is null || _autoStartWarningVersion != ShellServices.AutostartStateVersion)
+            {
+                var current = ShellServices.AutostartStateVersion;
+                _autoStartTaskHint = ComputeAutoStartTaskHint();
+                _autoStartWarningVersion = current;
+                _autoStartWarning = null;
+            }
+
+            return _autoStartTaskHint;
+        }
+    }
+
+    /// <summary>
+    /// 「配置 vs 实况」不一致时的显式警告条（P1 的核心改动）。
+    /// <para>
+    /// <b>为什么不能只写日志。</b>远程机器 <c>config.json</c> 里 <c>logLevel="Error"</c>，
+    /// 而这条不一致过去只以 <c>WARN</c> 落盘 —— 用户既看不到、也改不动，就成了永久的
+    /// 「设置里关着、实际却以管理员身份开机自启」。现在它在设置页第一屏就能看到，
+    /// 并且给出照着做就能修好的步骤。
+    /// </para>
+    /// <para>
+    /// 惰性计算 + 缓存：要读计划任务（COM）与两个 exe 的版本资源，不该在每次属性通知时重做。
+    /// 读取整体失败时返回空串（不报警），与 <see cref="Fb.Core.AutostartAudit"/> 的保守口径一致。
+    /// </para>
+    /// </summary>
+    public string AutoStartWarning
+    {
+        get
+        {
+            // 代数比对：自愈/开关/档位重建都可能改掉自启实况，而它们发生在
+            // 本 VM 构造之后（App.OnStartup 的顺序）。代数一变就重算，
+            // 否则界面会一直挂着"自愈之前"的旧结论（本机实测复现过）。
+            if (_autoStartWarning is null || _autoStartWarningVersion != ShellServices.AutostartStateVersion)
+            {
+                _autoStartTaskHint = null;
+                _autoStartWarningVersion = ShellServices.AutostartStateVersion;
+                _autoStartWarning = ComputeAutoStartWarning();
+            }
+
+            return _autoStartWarning;
+        }
+    }
+
+    /// <summary>缓存这份判定时所对应的自启代数（见 <see cref="ShellServices.AutostartStateVersion"/>）。</summary>
+    private int _autoStartWarningVersion = -1;
+
+    private string ComputeAutoStartWarning()
+    {
+        try
+        {
+            var facts = ShellServices.ReadAutostartFacts(_autoStartRunAsAdmin);
+            var audit = AutostartAudit.Diagnose(facts);
+            if (audit.NeedsAttention && Log.IsEnabled(LogLevel.Info))
+            {
+                // 同时留痕：级别用 Info，不再用 Warn —— 这是**状态陈述**，不是本次运行的告警。
+                Log.Info("event=autostart-audit issues=" + audit.Kinds
+                         + " configured=" + (facts.ConfiguredRunAsAdmin ? "admin" : "normal")
+                         + " taskRunLevel=" + (facts.TaskRunLevel?.ToString() ?? "<none>")
+                         + " taskVersion=" + (facts.TaskExeVersion ?? "<none>")
+                         + " currentVersion=" + (facts.CurrentVersion ?? "<none>"));
+            }
+
+            return audit.Text;
+        }
+        catch (Exception ex)
+        {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.Debug("event=autostart-audit-failed " + Log.Flatten(ex));
+            }
+
+            return string.Empty;
+        }
+    }
+
+    /// <summary>用户改了档位或自启开关之后，把缓存的自启判定作废，下次读属性时重算。</summary>
+    private void InvalidateAutoStartDiagnostics()
+    {
+        _autoStartTaskHint = null;
+        _autoStartWarning = null;
+        _autoStartWarningVersion = -1;
+        OnPropertyChanged(nameof(AutoStartTaskHint));
+        OnPropertyChanged(nameof(AutoStartWarning));
+    }
+
+    /// <summary>把自启判定结果缓存起来（null 表示"还没算过"）。</summary>
+    private string? _autoStartWarning;
 
     private static string ComputeAutoStartTaskHint()
     {

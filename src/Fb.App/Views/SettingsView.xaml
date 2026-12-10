@@ -94,6 +94,20 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 配置与实况不符 / 自启指向旧版 / 自愈失败：显式警告条。
+                         复用上面「中文路径」那条的 WarnBannerBrush 模式，位置放在开关正上方，
+                         让用户在动开关之前先看到不一致；文案由 AutostartAudit 生成，含修法。 -->
+                    <Border Background="{DynamicResource WarnBannerBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}" BorderThickness="1" CornerRadius="8"
+                            Padding="12,10" Margin="0,10,0,4"
+                            Visibility="{Binding AutoStartWarning, Converter={StaticResource EmptyToCollapsed}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}"
+                                     VerticalAlignment="Top" Margin="0,5,10,0" />
+                            <TextBlock Text="{Binding AutoStartWarning}" Foreground="{DynamicResource WarnBrush}"
+                                       TextWrapping="Wrap" MaxWidth="800" LineHeight="19" />
+                        </StackPanel>
+                    </Border>
+
                     <CheckBox Content="开机自动启动（当前用户，默认关闭）"
                               IsChecked="{Binding AutoStartEnabled, Mode=TwoWay}" />
                     <TextBlock Text="{Binding AutoStartHint}" Style="{StaticResource DimText}" />

@@ -102,6 +102,9 @@ public static class ShellServices
 
     public static bool TrySetAutoStart(bool enabled, out string message, bool runAsAdmin = false)
     {
+        // 无论成功失败，自启的实况都可能变了（成功=改了，失败=可能部分通道动过），
+        // 所以代数一律 +1：让设置页里缓存的自启判定失效，下次读属性时重新判定。
+        BumpAutostartStateVersion();
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true)
@@ -580,12 +583,94 @@ public static class ShellServices
     }
 
     /// <summary>
+    /// 自启状态的"代数"：任何会改变自启实况的操作（自愈、开关、档位重建）都把它 +1。
+    /// <para>
+    /// <b>为什么需要它。</b>设置页把自启判定结果缓存起来了（要读计划任务 COM + 两个 exe 的版本资源，
+    /// 不该在每次属性通知时重做）。但 <c>SettingsViewModel</c> 是在
+    /// <see cref="RepairAutoStartIfNeeded"/> **之前**构造的（见 <c>App.OnStartup</c> 的顺序），
+    /// 于是首次读取会缓存到"自愈还没跑"的旧结论 —— 本机实测就复现了：
+    /// <c>event=autostart-audit issues=PathMismatch</c> 打在 <c>event=autostart-task-repaired</c> 之前，
+    /// 自愈明明把任务改对了，界面却仍然挂着一条"路径不符"。
+    /// 用代数而不是"构造时预先算一次"：调用方不需要知道谁在什么时候改了自启，
+    /// 缓存自己会在下次读到新代数时失效。
+    /// </para>
+    /// </summary>
+    public static int AutostartStateVersion => _autostartStateVersion;
+
+    private static int _autostartStateVersion;
+
+    private static void BumpAutostartStateVersion() => Interlocked.Increment(ref _autostartStateVersion);
+
+    /// <summary>
+    /// 本次启动的自愈为什么没修好（已修好或没跑为 null）。
+    /// <para>
+    /// <b>为什么要留这个字段。</b>过去自愈失败只写一条 <c>WARN</c> 日志，
+    /// 而远程机器的 <c>config.json</c> 里 <c>logLevel="Error"</c> —— 用户永远看不到它。
+    /// 现在把它交给设置页，变成一条看得见的警告条（见 <c>SettingsViewModel.AutoStartWarning</c>）。
+    /// </para>
+    /// </summary>
+    public static string? LastRepairFailure { get; private set; }
+
+    /// <summary>
+    /// 读一份「自启实况」交给 <see cref="AutostartAudit.Diagnose"/> 判定。
+    /// 全部读取都是只读、且各自失败时降级为 null（= 无法判定），绝不抛。
+    /// </summary>
+    public static AutostartFacts ReadAutostartFacts(bool configuredRunAsAdmin)
+    {
+        var taskExe = QueryLogonTaskExe();
+        var currentExe = Environment.ProcessPath;
+
+        return new AutostartFacts(
+            ConfiguredRunAsAdmin: configuredRunAsAdmin,
+            AutoStartEnabled: IsAutoStartEnabled(),
+            TaskInstalled: IsLogonTaskInstalled(),
+            TaskExe: taskExe,
+            TaskRunLevel: QueryLogonTaskRunLevel(),
+            CurrentExe: currentExe,
+            CurrentVersion: Fb.App.Engine.AppInfo.Version,
+            TaskExeVersion: ReadFileVersion(taskExe),
+            RepairFailure: LastRepairFailure);
+    }
+
+    /// <summary>
+    /// 读某个 exe 的文件版本串；文件不存在、被占用、没有版本资源时返回 null（= 无法判定）。
+    /// </summary>
+    private static string? ReadFileVersion(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            var info = FileVersionInfo.GetVersionInfo(path);
+            var text = info.FileVersion ?? info.ProductVersion;
+            return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// 启动时自愈：用户把程序整个拷到别的目录（或换台电脑拷回来）后，旧通道还指着老路径，
     /// 开机就会启动失败。这里发现「自启已开启但路径不符」就按当前 exe 重写三条通道。
     /// 只修已有的，绝不凭空创建——自启默认仍然是关的。
     /// </summary>
     public static void RepairAutoStartIfNeeded(bool runAsAdmin = false)
     {
+        // 自愈是这个类里唯一"可能悄悄改动自启实况"的启动期动作，且它跑在
+        // SettingsViewModel 构造之后（见 App.OnStartup），所以必须推进代数，
+        // 否则界面会一直挂着自愈之前的旧结论。
+        LastRepairFailure = null;
+        BumpAutostartStateVersion();
         try
         {
             if (!IsAutoStartEnabled())
@@ -627,6 +712,7 @@ public static class ShellServices
                 }
                 else
                 {
+                    LastRepairFailure = adminDetail;
                     Log.Warn("event=autostart-task-repair-failed scope=admin exe=" + exe + " | " + adminDetail);
                 }
 
@@ -700,6 +786,7 @@ public static class ShellServices
                 }
                 else
                 {
+                    LastRepairFailure = message;
                     Log.Warn("event=autostart-repair-failed exe=" + exe + " | " + message);
                 }
 
@@ -714,6 +801,7 @@ public static class ShellServices
                 }
                 else
                 {
+                    LastRepairFailure = taskDetail;
                     Log.Warn("event=autostart-task-repair-failed exe=" + exe + " | " + taskDetail);
                 }
             }

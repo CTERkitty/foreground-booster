@@ -84,9 +84,13 @@ public partial class App : Application
                  + " launch=" + (isAutoStart ? "autostart" : "manual"));
         if (isAutoStart)
         {
-            // 用 Warn 级再记一条：就算用户把日志级别设成 Error，也能从日志看出
-            // 「本次是开机自启拉起来的」，排查自启问题时不至于两眼一抹黑。
-            Log.WriteNow(LogLevel.Warn, "event=app-launch launch=autostart version=" + AppInfo.Version);
+            // 开机自启是**正常路径**，不是异常，所以这里用 Info 而不是历史遗留的 Warn。
+            // （远程机器 v1.2.17/v1.2.21 的证据链里，这条 Warn 让「用户把日志级别设成 Error
+            // 就什么都看不到」与「语义上把正常行为报成告警」两件事同时成立，是该修的根因。）
+            // 需要取证的用户把 logLevel 调到 Info 即可看到这条「自启铁证」；
+            // 即使停留在 Error，自启相关的**真实**问题现在会走设置页的可见警告条
+            // （见 SettingsViewModel.AutoStartWarning），不必再去翻日志。
+            Log.WriteNow(LogLevel.Info, "event=app-launch launch=autostart version=" + AppInfo.Version);
         }
 
         // 作用域只解析一次：EngineHost 与 MainViewModel 必须拿到同一个集合，
