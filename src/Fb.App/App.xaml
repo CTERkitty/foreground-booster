@@ -1275,16 +1275,32 @@
                                 <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False"
                                        Placement="Bottom" PopupAnimation="Fade"
                                        IsOpen="{TemplateBinding IsDropDownOpen}">
-                                    <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1"
-                                            CornerRadius="12" Margin="0,6,0,0" Padding="0,5"
-                                            MinWidth="{Binding PlacementTarget.ActualWidth, RelativeSource={RelativeSource AncestorType=Popup}}"
-                                            Effect="{DynamicResource ShadowPopupEffect}">
-                                        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto"
-                                                      HorizontalScrollBarVisibility="Disabled"
-                                                      PanningMode="VerticalOnly">
-                                            <ItemsPresenter />
-                                        </ScrollViewer>
-                                    </Border>
+                                    <!-- 用 Grid 的一行 6 DIP 透明区撑开弹层与输入框之间的间隙，而不是给 Border 写 Margin：
+                                         Popup 定位的是自己的 child，child 的 Margin 会被 Popup 的定位逻辑吃掉（实测上边框紧贴
+                                         输入框下边框、两段圆弧糊在一起）；而且 Margin 会让 Border 自身变窄，宽度对不齐。
+                                         这一行 Grid 无 Background，不参与命中测试，不可点击是允许的。 -->
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="6" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <!-- CornerRadius 由 12 改为 10，与 ComboBoxToggle 的 10 保持一致，消除"叠层双弧"。
+                                             这里的 MinWidth 必须用 TemplatedParent：Popup 的 child 不在 Popup 的视觉树里，
+                                             原来的 RelativeSource AncestorType=Popup 永远取不到值 → MinWidth 失效 → 弹层退回
+                                             内容宽度（实测只有输入框的一半宽）。TemplatedParent 就是 ComboBox 本身，取到即实际宽度。
+                                             不再挂 ShadowPopupEffect：投影被 Popup 边界整个裁掉、当前零可见，加了 6 DIP 上边距后
+                                             会变成"上边露一条、左右仍被裁"的不对称投影，比没有更难看；改用 1px InputBorderBrush
+                                             边框承担分隔。ShadowPopupEffect 资源本身保留，其它弹窗仍在用。 -->
+                                        <Border Grid.Row="1" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1"
+                                                CornerRadius="10" Padding="0,5"
+                                                MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          PanningMode="VerticalOnly">
+                                                <ItemsPresenter />
+                                            </ScrollViewer>
+                                        </Border>
+                                    </Grid>
                                 </Popup>
                             </Grid>
                             <ControlTemplate.Triggers>
