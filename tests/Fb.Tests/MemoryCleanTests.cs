@@ -407,7 +407,9 @@ internal static class MemoryCleanTests
             var cleaner = Cleaner(reads, control);
 
             using var journal = MemoryCleanJournal.Create(directory, trigger: "test");
-            var result = cleaner.Clean(Options(), dryRun: false, journal: journal, snapshots: snapshots);
+            // 显式注入"不在游戏中"：不注入会落到真实全屏探测 ForegroundProbe.IsForegroundFullscreen，
+            // 编排窗口恰好全屏时流水线按"游戏中"降级为 ManagedHeapOnly，TrimCalls 变 0（环境性 flaky）。
+            var result = cleaner.Clean(Options(), dryRun: false, journal: journal, snapshots: snapshots, gamePresent: () => false);
 
             Assert.Equal(2, control.TrimCalls.Count);
             Assert.Equal(1, result.TrimmedCount);

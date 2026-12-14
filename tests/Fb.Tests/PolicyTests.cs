@@ -407,6 +407,43 @@ internal static class PolicyTests
     }
 
     [Test]
+    public static void EngineSkipsUserWhitelistWithoutAnyActions()
+    {
+        var engine = new PolicyEngine(userWhitelist: new[] { "  Notepad.EXE  " });
+        var decision = engine.Decide(Snapshot(950, "notepad"), PolicyRole.Foreground);
+
+        Equal(PolicySkipTokens.UserWhitelist, decision.SkipToken, "用户白名单必须使用 user-whitelist token");
+        Check(decision.IsSkipped, "用户白名单目标必须 skip");
+        Equal(0, decision.Actions.Count, "用户白名单目标不得携带任何字段动作");
+    }
+
+    [Test]
+    public static void UserWhitelistDoesNotChangeBuiltInWhitelistToken()
+    {
+        var engine = new PolicyEngine(userWhitelist: new[] { "audiodg" });
+        var decision = engine.Decide(Snapshot(951, "audiodg", ProcessClassification.Whitelist), PolicyRole.Foreground);
+
+        Equal(PolicySkipTokens.Whitelist, decision.SkipToken, "内置白名单 token 不得被用户名单覆盖");
+        Equal(0, decision.Actions.Count, "内置白名单目标不得携带任何字段动作");
+    }
+
+    [Test]
+    public static void UserWhitelistSkipIsAuditedWithoutWriting()
+    {
+        var control = new FakeControl();
+        var journal = new InMemoryJournal(control.Timeline);
+        var applier = new ActionApplier(control, journal);
+        var engine = new PolicyEngine(userWhitelist: new[] { "notepad" });
+        var decision = engine.Decide(Snapshot(NotepadPid, "notepad"), PolicyRole.Background);
+
+        applier.Apply(decision);
+
+        Equal(0, control.ApplyCalls, "用户白名单目标不得写入任何进程字段");
+        Check(journal.Lines.Any(line => line.EndsWith("user-whitelist", StringComparison.Ordinal)),
+            "应记录 user-whitelist skip 原因");
+    }
+
+    [Test]
     public static void EngineSkipsUnusableProcess()
     {
         var engine = new PolicyEngine();

@@ -5,7 +5,11 @@ namespace Fb.App.Engine;
 /// <summary>EngineHost 的前台落地与结果上报（Apply 批次 / 恢复摘要 / 事件 Raise）。T12 从 EngineHost.cs 逐字搬迁，方法体与状态机语义逐字未改。</summary>
 public sealed partial class EngineHost : IDisposable
 {
-    private async Task ApplyInitialBackgroundAsync()
+    /// <summary>
+    /// 对当前进程快照按统一策略重新落地一次。除启动全量外，暂停恢复和其他恢复后的
+    /// 新 apply 入口也复用这里，确保用户白名单门禁不会因调用方不同而漏掉。
+    /// </summary>
+    public async Task ApplyCurrentProcessesAsync(string trigger = "rescan")
     {
         try
         {
@@ -86,7 +90,7 @@ public sealed partial class EngineHost : IDisposable
             // 关键是"登记"这件事本身：兜底只为首次出现的进程设一次，登记过就不再重设（约束 A）。
             MarkCpuRulesApplied(decisions);
 
-            Log.Info("event=engine-initial-apply rows=" + rows.Count + " decisions=" + decisions.Count);
+            Log.Info("event=engine-apply trigger=" + trigger + " rows=" + rows.Count + " decisions=" + decisions.Count);
         }
         catch (Exception ex)
         {
@@ -142,12 +146,6 @@ public sealed partial class EngineHost : IDisposable
                     return;
                 }
 
-                if (IsUserWhitelisted(snapshot.Name))
-                {
-                    RaiseForeground(info, rows, "在您的用户白名单中，未调整");
-                    return;
-                }
-
                 var decision = _policy.Decide(snapshot, PolicyRole.Foreground, byPid: null, onlyPids: _onlyPids);
                 if (decision.IsSkipped)
                 {
@@ -163,7 +161,7 @@ public sealed partial class EngineHost : IDisposable
                 if (e.Previous is { Pid: > 0 } previous && previous.Pid != info.Pid && !IsJitterSkipped(previous.Pid))
                 {
                     var previousSnapshot = TryReadOne(previous.Pid);
-                    if (previousSnapshot is not null && !IsUserWhitelisted(previousSnapshot.Name))
+                    if (previousSnapshot is not null)
                     {
                         var back = _policy.Decide(previousSnapshot, PolicyRole.Background, byPid: null, onlyPids: _onlyPids);
                         if (!back.IsSkipped && back.HasWork)

@@ -183,7 +183,7 @@ public sealed partial class EngineHost : IDisposable
             {
                 // 档位 + 自定义规则一起注入：命中规则的进程在 Decide 里被改写，
                 // 于是"档位怎么切都冲不掉用户规则"（改写在唯一的决策入口完成，没有旁路）。
-                _policy = new PolicyEngine(PolicyProfile.ForTier(tier), CpuRules);
+                _policy = new PolicyEngine(PolicyProfile.ForTier(tier), CpuRules, _userWhitelist);
                 _journal = journal;
                 _tracker = tracker;
                 _applier = new ActionApplier(ProcessControl.Default, journal, new ActionApplierOptions
@@ -211,7 +211,7 @@ public sealed partial class EngineHost : IDisposable
                      + " scope=" + (_onlyPids is null ? "all" : _onlyPids.Count + "pids"));
             // 不在这里 RaiseStatus：开关按钮自己就写着「已开启 · 标准档 · 点击关闭并恢复」，
             // 再往页面上抛一条「已开启：标准档」纯属重复，用户已经明确要求删掉。
-            _ = Task.Run(ApplyInitialBackgroundAsync);
+            _ = Task.Run(() => ApplyCurrentProcessesAsync("startup-full"));
             return true;
         }
         catch (Exception ex)
@@ -346,6 +346,7 @@ public sealed partial class EngineHost : IDisposable
         _policy.Resume();
         Log.Info("event=engine-resumed");
         RaiseStatus("已恢复调节");
+        _ = Task.Run(() => ApplyCurrentProcessesAsync("resume"));
     }
 
     /// <summary>暂停到期后由 UI 每秒轮询调用：状态回到 Running，不需要重新 Start。</summary>
@@ -360,6 +361,7 @@ public sealed partial class EngineHost : IDisposable
             }
 
             RaiseStatus("暂停已到期，继续调节");
+            _ = Task.Run(() => ApplyCurrentProcessesAsync("resume-expired"));
         }
     }
 
@@ -380,6 +382,8 @@ public sealed partial class EngineHost : IDisposable
                     _userWhitelist.Add(trimmed);
                 }
             }
+
+            _policy.UserWhitelist = _userWhitelist;
         }
 
         if (notify)
@@ -387,9 +391,6 @@ public sealed partial class EngineHost : IDisposable
             RaiseNotice("用户白名单已更新（" + UserWhitelist.Count + " 项）；已施加的改动不会被自动恢复，请用「立即恢复全部」。", isError: false);
         }
     }
-
-    private bool IsUserWhitelisted(string? name)
-        => !string.IsNullOrWhiteSpace(name) && _userWhitelist.Contains(name);
 
     // ------------------------------------------------------------------
     // 内存清理（T7）

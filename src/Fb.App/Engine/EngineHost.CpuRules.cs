@@ -280,15 +280,6 @@ public sealed partial class EngineHost : IDisposable
                     continue;
                 }
 
-                var key = InstanceKey(snapshot.Pid, snapshot.CreationFileTime);
-                lock (_gate)
-                {
-                    if (!_cpuRuleApplied.Add(key))
-                    {
-                        continue; // 已设过 → 永不重设（约束 A）
-                    }
-                }
-
                 var role = foregroundPid > 0 && snapshot.Pid == foregroundPid
                     ? PolicyRole.Foreground
                     : PolicyRole.Background;
@@ -307,6 +298,15 @@ public sealed partial class EngineHost : IDisposable
                 if (owned.Length == 0)
                 {
                     continue;
+                }
+
+                var key = InstanceKey(snapshot.Pid, snapshot.CreationFileTime);
+                lock (_gate)
+                {
+                    if (!_cpuRuleApplied.Add(key))
+                    {
+                        continue; // 已设过 → 永不重设（约束 A）
+                    }
                 }
 
                 var scoped = decision with { Actions = owned };

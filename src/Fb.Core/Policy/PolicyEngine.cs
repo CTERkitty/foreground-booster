@@ -9,6 +9,9 @@ public static class PolicySkipTokens
     /// <summary>PLAN §3.4 层1/层3 名单命中。</summary>
     public const string Whitelist = "whitelist";
 
+    /// <summary>用户在设置中明确加入的白名单命中。</summary>
+    public const string UserWhitelist = "user-whitelist";
+
     /// <summary>会话 0 / IsProcessCritical / System32 核心组件。</summary>
     public const string System = "system";
 
@@ -40,10 +43,14 @@ public sealed class PolicyEngine
 {
     private long _pausedUntilMs = long.MinValue / 4;
 
-    public PolicyEngine(PolicyProfile? profile = null, CpuRuleSet? cpuRules = null)
+    public PolicyEngine(
+        PolicyProfile? profile = null,
+        CpuRuleSet? cpuRules = null,
+        IEnumerable<string>? userWhitelist = null)
     {
         Profile = profile ?? PolicyProfile.Default;
         CpuRules = cpuRules ?? CpuRuleSet.Empty;
+        UserWhitelist = NormalizeUserWhitelist(userWhitelist);
     }
 
     /// <summary>当前档位（可热切换）。</summary>
@@ -59,6 +66,18 @@ public sealed class PolicyEngine
     /// </para>
     /// </summary>
     public CpuRuleSet CpuRules { get; set; } = CpuRuleSet.Empty;
+
+    private IReadOnlySet<string> _userWhitelist = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 用户配置的白名单。它与 <see cref="ProcessClassifier"/> 的内置名单分开维护：
+    /// 内置 system/anticheat/whitelist 分类始终优先，用户名单只补充可调节进程的 skip 门禁。
+    /// </summary>
+    public IReadOnlySet<string> UserWhitelist
+    {
+        get => Volatile.Read(ref _userWhitelist);
+        set => Volatile.Write(ref _userWhitelist, NormalizeUserWhitelist(value));
+    }
 
     /// <summary>是否处于暂停状态（PLAN §3.3 的「暂停 30 分钟」）。</summary>
     public bool IsPaused => Environment.TickCount64 < Interlocked.Read(ref _pausedUntilMs);
@@ -126,6 +145,15 @@ public sealed class PolicyEngine
                 return Skip(decision, PolicySkipTokens.System, First(reasons), "系统关键/会话 0/System32 核心组件（PLAN 3.4 补充）");
             case ProcessClassification.Whitelist:
                 return Skip(decision, PolicySkipTokens.Whitelist, First(reasons), "系统与音频合成层 / 共存工具硬白名单（PLAN 3.4 层 1、层 3）");
+        }
+
+        // 用户名单补充硬门禁，但不能覆盖内置 system/anticheat/whitelist 的 token。
+        // 统一在策略入口判定，启动全量、前台切换、CPU 规则兜底/重扫及恢复后新入口都只能得到
+        // user-whitelist skip，因此 ActionApplier 不会读取或写入任何字段。
+        var userName = CpuRule.NormalizeName(snapshot.Name);
+        if (userName.Length > 0 && UserWhitelist.Contains(userName))
+        {
+            return Skip(decision, PolicySkipTokens.UserWhitelist, "name:" + userName, "用户白名单命中，不写入任何字段");
         }
 
         if (!snapshot.Usable)
@@ -227,6 +255,26 @@ public sealed class PolicyEngine
         };
 
     private static string? First(IReadOnlyList<string> reasons) => reasons.Count == 0 ? null : reasons[0];
+
+    private static IReadOnlySet<string> NormalizeUserWhitelist(IEnumerable<string>? names)
+    {
+        var normalized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (names is null)
+        {
+            return normalized;
+        }
+
+        foreach (var name in names)
+        {
+            var value = CpuRule.NormalizeName(name);
+            if (value.Length > 0)
+            {
+                normalized.Add(value);
+            }
+        }
+
+        return normalized;
+    }
 
     private static string DescribeRole(PolicyRole role) => role == PolicyRole.Foreground ? "前台" : "后台";
 

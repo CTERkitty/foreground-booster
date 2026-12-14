@@ -178,7 +178,9 @@ public sealed class Restorer
         // Reverse replay: the newest intent produced the current value, so it is undone first.
         for (var i = changes.Count - 1; i >= 0; i--)
         {
-            entries.Add(RestoreOne(changes[i]));
+            var entry = RestoreOne(changes[i]);
+            entries.Add(entry);
+            WriteDiagnostic(session.SessionId, entry);
         }
 
         var closeAppended = false;
@@ -197,6 +199,34 @@ public sealed class Restorer
             CloseAppended = closeAppended,
             AppendError = appendError,
         };
+    }
+
+    private static void WriteDiagnostic(string sessionId, RestoreEntry entry)
+    {
+        if (!entry.Outcome.IsResidual())
+        {
+            return;
+        }
+
+        try
+        {
+            if (!Log.IsEnabled(LogLevel.Warn))
+            {
+                return;
+            }
+
+            var detail = entry.Detail?.Replace("\r", "\\r").Replace("\n", "\\n") ?? "";
+            Log.Warn("event=snapshot-restore-residual session=" + sessionId
+                + " pid=" + entry.Pid
+                + " field=" + entry.Field.Name()
+                + " token=" + entry.Token
+                + " error=" + entry.Error.Token()
+                + " detail=\"" + detail.Replace("\"", "'") + "\"");
+        }
+        catch
+        {
+            // Diagnostics must never change restore semantics or hide the report.
+        }
     }
 
     /// <summary>Undoes one change record. Never throws: every failure becomes a report entry.</summary>

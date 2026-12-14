@@ -155,11 +155,14 @@ public static partial class AdminCommands
                 appendError = report.AppendError,
                 entries = report.Entries.Select(e => new
                 {
+                    session = report.SessionId,
                     pid = e.Pid,
                     field = e.Field.Name(),
                     before = e.Before,
                     after = e.After,
                     result = e.Token,
+                    token = e.Token,
+                    error = e.Error.Token(),
                     detail = e.Detail,
                 }),
             };
@@ -174,7 +177,7 @@ public static partial class AdminCommands
             Console.Out.WriteLine(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"[recover]   pid={entry.Pid} field={entry.Field.Name()} before={entry.Before ?? "-"} after={entry.After ?? "-"} -> {entry.Token}{(entry.Detail is null ? string.Empty : $" ({entry.Detail})")}"));
+                     $"[recover]   session={report.SessionId} pid={entry.Pid} field={entry.Field.Name()} token={entry.Token} error={entry.Error.Token()} before={entry.Before ?? "-"} after={entry.After ?? "-"}{(entry.Detail is null ? string.Empty : $" detail=({entry.Detail})")}"));
         }
 
         if (report.CloseAppended)
