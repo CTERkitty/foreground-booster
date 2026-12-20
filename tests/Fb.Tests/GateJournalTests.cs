@@ -255,6 +255,36 @@ internal static class GateJournalTests
     }
 
     [Test]
+    public static void MigrateSkipsLockedFiles()
+    {
+        string root = NewTempDirectory("fb-gate-locked");
+        try
+        {
+            string journalDir = Path.Combine(root, "gates");
+            string legacyDir = Path.Combine(root, "sessions");
+            Directory.CreateDirectory(legacyDir);
+
+            string locked = Path.Combine(legacyDir, "20261220-090000-1-1234-abcd.jsonl");
+            File.WriteAllText(locked, GateLine("cpu-busy") + "\n");
+
+            // 用独占句柄模拟「当前会话日志被本程序自己持有」：迁移必须跳过而不是抛。
+            using (var held = new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                int migrated = GateJournal.MigrateLegacyFragments(legacyDir, journalDir);
+                Assert.Equal(0, migrated, "锁定的碎片应被跳过且不计入迁移数");
+            }
+
+            // 文件释放后，下次迁移应能正常搬走。
+            Assert.Equal(1, GateJournal.MigrateLegacyFragments(legacyDir, journalDir));
+            Assert.False(File.Exists(locked));
+        }
+        finally
+        {
+            TryDeleteDirectory(root);
+        }
+    }
+
+    [Test]
     public static void MigrateDedupesAgainstExistingJournalRecords()
     {
         string root = NewTempDirectory("fb-gate-dedupe");

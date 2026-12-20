@@ -163,20 +163,29 @@ public static class GateJournal
             bool isFragment = false;
             pending.Clear();
 
-            foreach (var line in File.ReadLines(file))
+            try
             {
-                if (!TryReadGateKey(line, out var key))
+                foreach (var line in File.ReadLines(file))
                 {
-                    continue;
-                }
+                    if (!TryReadGateKey(line, out var key))
+                    {
+                        continue;
+                    }
 
-                isFragment = true;
-                if (seen.Contains(key) || !batch.Add(key))
-                {
-                    continue;
-                }
+                    isFragment = true;
+                    if (seen.Contains(key) || !batch.Add(key))
+                    {
+                        continue;
+                    }
 
-                pending.Add(line);
+                    pending.Add(line);
+                }
+            }
+            catch (IOException)
+            {
+                // 当前会话的日志文件由本程序独占打开，其他会话可能正在被写 ——
+                // 读不到就跳过，下次启动再迁（真碎片不会丢，会话文件本来也不是碎片）。
+                continue;
             }
 
             if (!isFragment)
