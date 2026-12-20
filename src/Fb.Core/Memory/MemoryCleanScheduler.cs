@@ -71,19 +71,22 @@ public sealed class MemoryCleanScheduler
     private readonly MemoryCleaner _cleaner;
     private readonly MemoryCleanConfigStore? _store;
     private readonly Func<DateTime> _clock;
+    private readonly string? _gateDirectory;
 
     public MemoryCleanScheduler(
         MemoryCleanOptions? options = null,
         MemoryCleanConfigStore? store = null,
         MemoryCleaner? cleaner = null,
         Func<DateTime>? clock = null,
-        DateTime? lastRunUtc = null)
+        DateTime? lastRunUtc = null,
+        string? gateDirectory = null)
     {
         Options = (options ?? MemoryCleanOptions.Default).Clamped();
         _store = store;
         _cleaner = cleaner ?? MemoryCleaner.Default;
         _clock = clock ?? (static () => DateTime.UtcNow);
         LastRunUtc = lastRunUtc ?? store?.Load().LastRunUtc;
+        _gateDirectory = gateDirectory;
     }
 
     /// <summary>本调度器使用的（已钳制的）参数。</summary>
@@ -231,7 +234,7 @@ public sealed class MemoryCleanScheduler
                      + " failures=" + gate.FailuresText);
         }
 
-        var gateJournalPath = MemoryCleanJournal.RecordGateBestEffort(gate, dryRun: dryRun);
+        var gateJournalPath = MemoryCleanJournal.RecordGateBestEffort(gate, directory: _gateDirectory, dryRun: dryRun);
 
         MemoryCleanDecision decision;
         if (!gate.Decision)
@@ -272,8 +275,8 @@ public sealed class MemoryCleanScheduler
 
             if (Log.IsEnabled(LogLevel.Info))
             {
-                Log.Info("event=mem-clean-scheduled-skipped " + gate.Describe()
-                         + " skipToken=" + decision.SkipToken
+                // 门禁实测值已由上面的 event=mem-clean-gate 回显过，这里只补"被挡下"的结论。
+                Log.Info("event=mem-clean-scheduled-skipped skipToken=" + decision.SkipToken
                          + " gateJournal=" + (gateJournalPath ?? "none"));
             }
 
@@ -302,8 +305,8 @@ public sealed class MemoryCleanScheduler
 
         if (Log.IsEnabled(LogLevel.Info))
         {
-            Log.Info("event=mem-clean-scheduled " + gate.Describe()
-                     + " dryRun=" + (dryRun ? "true" : "false")
+            // 门禁实测值已由上面的 event=mem-clean-gate 回显过，这里只报执行结果。
+            Log.Info("event=mem-clean-scheduled dryRun=" + (dryRun ? "true" : "false")
                      + " candidates=" + result.CandidateCount
                      + " trimmed=" + result.TrimmedCount
                      + " scanned=" + result.ScannedProcesses

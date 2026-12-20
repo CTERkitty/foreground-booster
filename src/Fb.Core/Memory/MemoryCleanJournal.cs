@@ -242,10 +242,13 @@ public sealed class MemoryCleanJournal : IDisposable
         });
 
     /// <summary>
-    /// T9：best-effort 把一次门禁评估落盘，**永不抛**。
+    /// T9：best-effort 把一次门禁评估落盘，<b>永不抛</b>。
     /// 门禁的职责是回答"该不该清理"，不能因为写日志失败（<c>%LOCALAPPDATA%</c> 被路径沙箱拒绝、
     /// 磁盘满）就把一轮清理变成异常。dry-run 一律不落盘（与 <see cref="MemoryCleaner.Clean"/> 的约定一致）。
-    /// 返回写成功的文件路径；跳过或失败返回 null。
+    /// <para>
+    /// v1.2.34 起是 <see cref="GateJournal"/> 的薄门面：记录不再各写各的碎片文件，
+    /// 而是统一追加到 <c>gates\mem-clean-gate.jsonl</c>。返回写入的文件路径；跳过或失败返回 null。
+    /// </para>
     /// </summary>
     public static string? RecordGateBestEffort(MemoryCleanGateResult? gate, string? directory = null, bool dryRun = false)
     {
@@ -254,18 +257,7 @@ public sealed class MemoryCleanJournal : IDisposable
             return null;
         }
 
-        try
-        {
-            using var journal = Create(directory, trigger: "scheduled-gate");
-            journal.RecordGate(gate);
-            var path = journal.FilePath;
-            journal.Close("gate");
-            return path;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return GateJournal.Append(gate, directory);
     }
 
     public void Dispose() => Close("disposed");

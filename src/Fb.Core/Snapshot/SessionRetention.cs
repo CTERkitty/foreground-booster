@@ -21,14 +21,17 @@ namespace Fb.Core;
 ///     回滚已经得出结论的那些结果（<c>restored</c> / <c>skipped:gone</c> /
 ///     <c>skipped:changed-by-others</c> / <c>skipped:unrecoverable</c> / <c>skipped:no-identity</c> /
 ///     <c>skipped:not-supported</c>）都<b>不算</b>残留——它们已经没有本程序的改动留在现场了。</item>
-///   <item><b>门禁文件——本类不删。</b><see cref="MemoryCleanJournal.GateOp"/> 那些记录与快照会话
-///     同目录、同命名格式、同一个 <see cref="SnapshotPaths.ComposeFilePath"/> 生成
-///     （见 <c>MemoryCleanJournal.Create</c>），所以<b>任何按目录或文件名做的保留策略都会误删它们</b>。
+///   <item><b>门禁文件——本类不删。</b>v1.2.34 之前门禁记录以会话文件形式散落在本目录
+///     （<see cref="MemoryCleanJournal.GateOp"/> 与快照会话同目录、同命名格式、同一个
+///     <see cref="SnapshotPaths.ComposeFilePath"/> 生成，见 <c>MemoryCleanJournal.Create</c>），
+///     所以<b>任何按目录或文件名做的保留策略都会误删它们</b>。
 ///     更麻烦的是：本机实测 607 个门禁文件里每一个的尾部都写着 <c>session-closed</c>
 ///     （<c>MemoryCleanJournal.Close("gate")</c> 写的），所以"尾部 sealed"这一条<b>根本区分不出</b>
 ///     门禁文件。唯一可靠的判据是内容：头部记录的 <c>trigger</c> 是
 ///     <c>"scheduled-gate"</c>，或者尾部窗口里出现过 <c>op:"mem-clean-gate"</c>。
-///     门禁碎片按它自己的聚合策略管理（那是 T4 的范围），本类一律放过。</item>
+///     v1.2.34 起新记录统一写进 <see cref="GateJournal"/> 的聚合文件，不再落在本目录；
+///     存量碎片由 <see cref="GateJournal.MigrateLegacyFragments"/> 在启动 / recover 时搬走，
+///     搬走之前本类一律放过。</item>
 ///   <item><b>已正常关闭的普通会话——可以删</b>（超过 <see cref="DefaultKeepDays"/> 天时）。它的回滚职责
 ///     在写下尾记录那一刻就已经解除，留下的只是历史。<b>前提是没有任何未确认的残留</b>
 ///     （见上一条）。</item>
@@ -307,10 +310,10 @@ public static class SessionRetention
     public static readonly TimeSpan DefaultMinInterval = TimeSpan.FromHours(24);
 
     /// <summary>
-    /// 门禁会话在头部 <c>trigger</c> 里写的值（见 <c>MemoryCleanJournal.RecordGateBestEffort</c>
-    /// 的 <c>trigger: "scheduled-gate"</c>）。这里定义成常量是为了让保留策略有一个具名判据；
-    /// 注意那份文件不属于本任务的可改范围，所以两处是同一个字面量的两个副本，
-    /// 改动任意一处都必须同步另一处。
+    /// v1.2.34 之前门禁会话文件在头部 <c>trigger</c> 里写的值（历史门禁碎片由
+    /// <see cref="MemoryCleanJournal"/> 的调用方以该值打开）。v1.2.34 起新门禁记录写进
+    /// <see cref="GateJournal"/> 的聚合文件，不再经过会话文件；此常量只剩历史判据作用，
+    /// 保留策略仍靠它 + 尾部 op 识别尚未迁移的存量碎片。
     /// </summary>
     public const string GateTrigger = "scheduled-gate";
 

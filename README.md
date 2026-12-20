@@ -4,7 +4,7 @@
 
 打开开关 → 资源向你在用的程序倾斜；关掉开关 → 完全恢复原状。每条改动都先落盘原值再写入，程序被强杀或崩溃后下次启动会自动补做回滚。
 
-**v1.2.33** ｜ 测试 348/348 通过 ｜ 构建 0 警告 0 错误 ｜ Windows 10 / 11 x64
+**v1.2.34** ｜ 测试 359/359 通过 ｜ 构建 0 警告 0 错误 ｜ Windows 10 / 11 x64
 
 ## 截图
 
@@ -159,7 +159,7 @@ dotnet run --project src/Fb.Cli/Fb.Cli.csproj -c Release -- memclean --dry-run -
 
 ```powershell
 .\build.ps1 -Target Build      # 构建（Release）
-.\build.ps1 -Target Test       # 跑测试（287 个用例，自执行控制台断言）
+.\build.ps1 -Target Test       # 跑测试（359 个用例，自执行控制台断言）
 .\package.ps1 -Target Publish  # 打包：自包含单文件 win-x64 → .\dist，并生成 zip 与 SHA256.txt
 ```
 

@@ -1,9 +1,9 @@
-# ForegroundBooster 测试矩阵（v1.2.30 交付版）
+# ForegroundBooster 测试矩阵（v1.2.34 交付版）
 
-被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.30，自包含单文件 win-x64）
+被测对象：交付目录内的 `ForegroundBooster.exe`（v1.2.34，自包含单文件 win-x64）
 SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致）
 体积：见交付目录实际字节数
-测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）→ 2026-12-04（v1.2.26）→ 2026-12-04（v1.2.27）→ 2026-12-06（v1.2.28）→ 2026-12-07（v1.2.29）→ 2026-12-09（v1.2.30）
+测试时间：2026-11-22 22:07 起（v1.0.0 基线）→ 2026-11-24 02:24（v1.2.0）→ 02:51（v1.2.1）→ 03:19（v1.2.2）→ 03:37（v1.2.3）→ 04:07（v1.2.4）→ 04:26（v1.2.5）→ 08:52（v1.2.6）→ 09:02（v1.2.7）→ 11:30（v1.2.8）→ 20:19（v1.2.9）→ 20:32（v1.2.10）→ 20:50（v1.2.12）→ 22:03（v1.2.13）→ 22:16 复测（v1.2.14）→ 23:13（v1.2.15）→ 23:39（v1.2.17）→ 20:26（v1.2.18）→ 23:10（v1.2.19）→ 00:08（v1.2.20）→ 00:59（v1.2.21）→ 2026-11-28（v1.2.22）→ 2026-12-04（v1.2.23）→ 2026-12-04（v1.2.24）→ 2026-12-04（v1.2.25）→ 2026-12-04（v1.2.26）→ 2026-12-04（v1.2.27）→ 2026-12-06（v1.2.28）→ 2026-12-07（v1.2.29）→ 2026-12-09（v1.2.30）→ 2026-12-21（v1.2.34）
 测试机：<主机名> / Windows 10.0.26100 / 单用户日常主力机（测试期间正在使用）
 测试身份：`%COMPUTERNAME%\%USERNAME%`，`IsInRole(Administrator) = False`（全程非管理员）
 执行者：T6 构建/发布（devops-engineer，13 条基线）+ T14 交付验收（lead，补 4 条 v1.2 用例）+ 本轮 W1/W2/W7/T9 各任务执行者（v1.2.22 的 4 条用例）+ R1 发布交付（devops-engineer，v1.2.23 的打包 / 部署 / 交付用例 47）+ R2 发布交付（devops-engineer，v1.2.24 的打包 / 部署 / 交付用例 48）+ R3 发布交付（devops-engineer，v1.2.25 的打包 / 部署 / 交付用例 49）
@@ -56,6 +56,14 @@ SHA256：见交付目录 `SHA256.txt`（与实文件 `Get-FileHash` 复核一致
 > **未包含**：托盘图标未与新的应用图标统一、提醒横幅未在产品运行实例点按钮实测
 > （离屏渲染 + 逐字断言取证）、资源管理器图标缓存刷新、门禁键鼠判据调整（仍未落代码）、
 > 测试污染 F10 修复、README 配图重抓。
+
+> v1.2.34 变更影响面：内存清理门禁的记录方式改造 —— ① 新增 `src\Fb.Core\Memory\GateJournal.cs`
+> （聚合文件 `gates\mem-clean-gate.jsonl`，10 MB 轮转、`.1→.2→.3` 归档、按 `(ts,pid,detail)` 去重）；
+> ② `MemoryCleanJournal.RecordGateBestEffort` 改为 `GateJournal.Append` 的薄门面，
+> `MemoryCleanScheduler` 把门禁目录传给 `RunOnceAsync`；③ 启动（`EngineHost`）与
+> `AdminCommands.Recover`（`recover`）各加一次 `GateJournal.MigrateLegacyFragments`，
+> 把 `sessions/` 里的历史门禁碎片搬进聚合文件（失败不阻塞主流程）；④ 日志行删掉门禁重复字段。
+> 功能路径与日志字段不变。单元测试新增 `GateJournalTests` 11 条（见 §55）。
 
 > 诚实声明：本文件里标「通过」的每一条都有本机原始输出贴在下面，可以直接复制命令复跑。
 > 标「未执行」的是**真的没跑**，只写原因和给用户的自测步骤，绝不写「预期通过」。
@@ -2480,3 +2488,45 @@ event=engine-initial-apply rows=576 decisions=288
 4. **推送 / 标签 / Release 未做**：本轮只提交本地 commit，远端三项由编排者用凭据收尾。
 - 滑块范围 10–240 分钟，实际拖动 240 → 230 → 240。点击一次「立即清理」显示结果，并新增一条清理历史。
 - 完整的 10 分钟门禁及 30 分钟冷却周期未做真机计时。
+
+## 55. 门禁碎片聚合（v1.2.34）
+
+### 55.1 变更
+
+- 新增 `src\Fb.Core\Memory\GateJournal.cs`：门禁记录从「每次评估各写一个 sessions\ 碎片文件」
+  改为统一追加 `gates\mem-clean-gate.jsonl`（`%LOCALAPPDATA%\ForegroundBooster\gates\`）。
+  单文件 10 MB 上限，超限滚动 `.1→.2→.3` 覆盖归档；按 `(ts,pid,detail)` 去重。
+- `MemoryCleanJournal.RecordGateBestEffort` 改为 `GateJournal.Append` 的薄门面（dryRun 语义不变）。
+- `EngineHost`（启动期）与 `Fb.Cli recover`（`AdminCommands.Recover`）各在 best-effort 下调用
+  `GateJournal.MigrateLegacyFragments`：把 `sessions\` 顶层的历史门禁碎片一次性搬进聚合文件，
+  幂等、真实会话文件原样保留。
+- `SessionRetention` / `SessionTailProbe` 的旧「scheduled-gate 碎片」说明同步改为「历史碎片」表述
+  （生产代码已无 scheduled-gate 调用方）。
+
+### 55.2 结果
+
+| 项 | 结果 |
+|---|---|
+| `build.ps1 -Target Build` | exit 0，**0 警告 0 错误** |
+| `build.ps1 -Target Test` | **359/359 PASS，0 failed，RESULT: PASS**（348 → 359，新增 11 条 `GateJournalTests`，未删任何用例） |
+
+### 55.3 新增用例覆盖（11 条）
+
+| 用例 | 覆盖点 |
+|---|---|
+| `GateJournalConstantsMatchSpec` | 10 MB 上限 / 3 份归档 / `gates` 目录与 `mem-clean-gate.jsonl` 文件名常量 |
+| `JournalFilePathResolvesUnderAppData` | 默认目录解析到 `%LOCALAPPDATA%\ForegroundBooster\gates`；显式目录不再自动拼 `gates` |
+| `AppendWritesGateRecordToIsolatedJournal` | 写入隔离目录、恰好一行、`decision=run` |
+| `AppendNullGateReturnsNull` | gate 为 null 不落盘、不建目录 |
+| `MigrateReturnsZeroWhenSessionsDirectoryMissing` | sessions 目录不存在 → 0 |
+| `MigrateMovesGateFragmentsAndKeepsRealSessions` | 碎片搬走即删、真实会话/笔记原样保留、聚合文件可断言 |
+| `MigrateIsIdempotent` | 第二次迁移为 0 |
+| `MigrateDedupesAgainstExistingJournalRecords` | 聚合文件已有同键记录不重复追加；不同键追加 |
+| `MigrateDedupesWithinBatch` | 同一文件内重复记录只搬一条 |
+| `RotateShiftsArchives` | `.2→.3`、`.1→.2`、主文件→`.1`；轮转后主文件只含新记录 |
+| `AppendBelowLimitDoesNotRotate` | 未超限不轮转 |
+
+### 55.4 部署
+
+部署前备份、部署后 FileVersion / SHA256 复核与启动验证见资料目录根的
+`本会话报告.md`（2026-12-21 条目，v1.2.34 部署到 `D:\MyAPP\ForegroundBooster`）。

@@ -220,17 +220,17 @@ public sealed partial class EngineHost : IDisposable
 
         if (executed)
         {
+            // 门禁实测值由调度器侧的 event=mem-clean-gate 回显，这里只报自动清理结果。
             Log.Info("event=memclean-auto trigger=" + triggerToken
                      + " candidates=" + result.CandidateCount + " trimmed=" + result.TrimmedCount
-                     + " userActive=" + result.UserActive + " " + gate.Describe());
+                     + " userActive=" + result.UserActive);
             RaiseMemoryCleaned(result, triggerToken);
         }
         else
         {
             Log.Info("event=memclean-auto-skipped trigger=" + triggerToken
                      + " skipToken=" + (result.LastBlockedSkipToken ?? "?")
-                     + " nextCheckUtc=" + (_nextAutoCheckUtc?.ToString("o") ?? "-")
-                     + " " + gate.Describe());
+                     + " nextCheckUtc=" + (_nextAutoCheckUtc?.ToString("o") ?? "-"));
         }
     }
 

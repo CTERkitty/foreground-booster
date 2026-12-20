@@ -491,8 +491,31 @@ public sealed partial class EngineHost : IDisposable
 
     public MemoryCleanConfigStore MemoryStore => _memStore;
 
+    /// <summary>
+    /// 把 <c>sessions\</c> 顶层的历史门禁碎片文件搬进 <c>gates\mem-clean-gate.jsonl</c>
+    /// （幂等治理，v1.2.34）。失败不打断主流程：门禁记录只是审计数据，丢一份也不影响会话回滚。
+    /// </summary>
+    private void MigrateGateFragmentsBestEffort()
+    {
+        try
+        {
+            var migrated = GateJournal.MigrateLegacyFragments();
+            if (migrated > 0)
+            {
+                Log.Info("event=gate-fragments-migrated files=" + migrated);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("event=gate-fragments-migrate-failed message=" + ex.Message);
+        }
+    }
+
     public Task<RecoverySummaryEventArgs?> RecoverStaleSessionsAsync() => Task.Run(() =>
     {
+        // 先迁走门禁碎片，再扫会话：碎片文件从此不再混在 sessions/ 里。
+        MigrateGateFragmentsBestEffort();
+
         try
         {
             var result = StartupRecovery.RecoverAll();

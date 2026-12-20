@@ -12,6 +12,36 @@ internal static class MemoryCleanGateTests
 {
     private static readonly MemoryCleanOptions Defaults = new MemoryCleanOptions();
 
+    /// <summary>
+    /// 测试专用的门禁聚合目录（F10 修复：不传 <c>gateDirectory</c> 的调度器会把
+    /// <c>op:"mem-clean-gate"</c> 写进真实的 <c>%LOCALAPPDATA%\ForegroundBooster\gates</c>，
+    /// 测试机上的门禁碎片就此污染）。
+    /// </summary>
+    private static string NewGateTempDirectory()
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "_memgatest-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // 清理失败不影响断言结论。
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
     // ------------------------------------------------------------------
     // 注入件
     // ------------------------------------------------------------------
@@ -244,9 +274,12 @@ internal static class MemoryCleanGateTests
     [Test]
     public static void MemoryScheduledSkipsWithoutConsumingCooldown()
     {
+        var gateDir = NewGateTempDirectory();
+        try
+        {
         var control = new FakeControl();
         var now = new DateTime(2026, 11, 23, 12, 0, 0, DateTimeKind.Utc);
-        var scheduler = new MemoryCleanScheduler(Defaults, cleaner: QuietCleaner(control), clock: () => now);
+        var scheduler = new MemoryCleanScheduler(Defaults, cleaner: QuietCleaner(control), clock: () => now, gateDirectory: gateDir);
 
         var skipped = scheduler
             .RunScheduledAsync(dryRun: false, gate: Gate(idleMinutes: 0.5))
@@ -269,14 +302,22 @@ internal static class MemoryCleanGateTests
         Assert.Equal(MemoryCleanScheduler.ScheduledTrigger, ran.Trigger);
         Assert.NotNull(scheduler.LastRunUtc, "真实执行后才推进 lastRunUtc");
         Assert.Equal(0, control.TrimCalls.Count, "候选为 0 时不应有任何修剪调用");
+        }
+        finally
+        {
+            TryDeleteDirectory(gateDir);
+        }
     }
 
     [Test]
     public static void MemoryScheduledBlocksOnCooldownAfterRealRun()
     {
+        var gateDir = NewGateTempDirectory();
+        try
+        {
         var control = new FakeControl();
         var now = new DateTime(2026, 11, 23, 12, 0, 0, DateTimeKind.Utc);
-        var scheduler = new MemoryCleanScheduler(Defaults, cleaner: QuietCleaner(control), clock: () => now);
+        var scheduler = new MemoryCleanScheduler(Defaults, cleaner: QuietCleaner(control), clock: () => now, gateDirectory: gateDir);
 
         scheduler.RunScheduledAsync(dryRun: false, gate: Gate()).GetAwaiter().GetResult();
         Assert.NotNull(scheduler.LastRunUtc);
@@ -291,14 +332,22 @@ internal static class MemoryCleanGateTests
 
         // 冷却被门禁挡下的轮次**不会**被推进：门禁优先于冷却，这里顺序是门禁先过、冷却后挡。
         Assert.Equal(now, scheduler.LastRunUtc);
+        }
+        finally
+        {
+            TryDeleteDirectory(gateDir);
+        }
     }
 
     [Test]
     public static void MemoryScheduledGateWinsOverCooldown()
     {
+        var gateDir = NewGateTempDirectory();
+        try
+        {
         var control = new FakeControl();
         var now = new DateTime(2026, 11, 23, 12, 0, 0, DateTimeKind.Utc);
-        var scheduler = new MemoryCleanScheduler(Defaults, cleaner: QuietCleaner(control), clock: () => now);
+        var scheduler = new MemoryCleanScheduler(Defaults, cleaner: QuietCleaner(control), clock: () => now, gateDirectory: gateDir);
 
         scheduler.RunScheduledAsync(dryRun: false, gate: Gate()).GetAwaiter().GetResult();
 
@@ -310,13 +359,21 @@ internal static class MemoryCleanGateTests
 
         Assert.Equal("fullscreen", blocked.BlockedBy);
         Assert.True(blocked.CooldownRemainingSeconds is null, "被门禁挡下时不该报冷却剩余");
+        }
+        finally
+        {
+            TryDeleteDirectory(gateDir);
+        }
     }
 
     [Test]
     public static void MemoryScheduleLoopRunsFixedRhythm()
     {
+        var gateDir = NewGateTempDirectory();
+        try
+        {
         var control = new FakeControl();
-        var scheduler = new MemoryCleanScheduler(Defaults, cleaner: QuietCleaner(control));
+        var scheduler = new MemoryCleanScheduler(Defaults, cleaner: QuietCleaner(control), gateDirectory: gateDir);
 
         var waits = new List<TimeSpan>();
         var loop = new MemoryCleanScheduleLoop(scheduler, (span, _) =>
@@ -339,6 +396,11 @@ internal static class MemoryCleanGateTests
         Assert.Equal(2, results.Count, "maxRounds=2 应恰好跑两轮");
         Assert.Equal(1, waits.Count, "两轮之间只等一次（最后一轮跑完就返回）");
         Assert.Equal(0, control.TrimCalls.Count, "测试期间绝不能修剪任何进程");
+        }
+        finally
+        {
+            TryDeleteDirectory(gateDir);
+        }
     }
 
     // ------------------------------------------------------------------

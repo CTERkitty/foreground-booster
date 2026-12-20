@@ -72,6 +72,16 @@ public static partial class AdminCommands
         // thing, because that is the form baked into the scheduled task and the docs.
         _ = stale;
 
+        // 幂等治理：扫描前把 sessions/ 顶层的历史门禁碎片文件搬进聚合文件（失败不阻塞 recover）。
+        try
+        {
+            GateJournal.MigrateLegacyFragments(directory);
+        }
+        catch
+        {
+            // 门禁记录只是审计数据，迁移失败不影响会话恢复主流程。
+        }
+
         var result = StartupRecovery.RecoverAll(directory, force, "recovered-on-start");
 
         if (asJson)

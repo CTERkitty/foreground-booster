@@ -361,7 +361,8 @@ public static class SessionTailProbe
             }
             else if (string.Equals(op, MemoryCleanJournal.GateOp, StringComparison.Ordinal))
             {
-                // 门禁记录只由 trigger="scheduled-gate" 的会话写出，所以它出现即说明这是门禁文件。
+                // v1.2.34 起新门禁记录写进 gates\mem-clean-gate.jsonl（GateJournal），不再落在
+                // sessions/ 里；这里的标记保留为历史判据，用于识别 v1.2.34 之前尚未迁移的门禁碎片。
                 // 引用常量而不是字面量，避免与 T9 的分叉。
                 gateMarkerSeen = true;
             }
