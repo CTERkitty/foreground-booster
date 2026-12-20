@@ -41,10 +41,13 @@
                             Style="{StaticResource DownloadRingButton}"
                             Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
 
-                    <!-- 右·上：三列数字（下边距 12 拉开与胶囊的距离；改这里不影响胶囊与按钮的齐平） -->
-                    <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,0,12">
+                    <!-- 右·上：可用 / 已用 两项（下边距 14 拉开与胶囊的距离）。
+                         重写说明：原来这里是「可用 / 已用 / 使用率」三列，使用率百分比在页面上
+                         出现了三处（这里 + 胶囊中心的浅色字 + 液体里的白字），在浅色空气区叠成
+                         重影。现在整张卡片只有一个百分比，位置固定在下方液体胶囊里，所以这里
+                         只留可用 / 已用；使用率信息不丢，只是改由胶囊表达。 -->
+                    <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,0,14">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
@@ -56,13 +59,19 @@
                             <TextBlock Text="已用" Style="{StaticResource DimText}" Margin="0,0,0,4" HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding UsedText}" Style="{StaticResource BigValue}" HorizontalAlignment="Center" />
                         </StackPanel>
-                        <StackPanel Grid.Column="2" HorizontalAlignment="Center">
-                            <TextBlock Text="使用率" Style="{StaticResource DimText}" Margin="0,0,0,4" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding PercentText}" Style="{StaticResource BigValue}" HorizontalAlignment="Center" />
-                        </StackPanel>
                     </Grid>
 
-                    <!-- 右·下：液体进度胶囊（宽度与上方三列数字平齐；无顶部镜面高光） -->
+                    <!-- 右·下：液体进度胶囊 = 本页唯一的使用率表达。
+                         层次（自下而上）：罐体描边与底色 → 液体（高度跟 LiquidFillHeight）
+                         → 液面上方的柔光过渡带 → 罐体内侧立体暗角 → 居中读数。
+
+                         浅色空气区与深色液体之间原来是一条由波浪直接切下去的硬边，
+                         现在在液面上方叠了一条 34px 的柔光带（从淡蓝渐隐到完全透明），
+                         空气区靠近液面处自然染上液体的颜色，两段之间是连续渐变而不是台阶。
+
+                         读数只剩这一处：白字压在一块半透明深蓝圆角衬底上 —— 液体高时衬底
+                         落在液体里、液体低时落在空气区上，两种情况下白字的对比都由衬底保证，
+                         不会再出现上层浅色字与下层白字叠在一起的重影。 -->
                     <Grid Grid.Row="1" Grid.Column="1" x:Name="TankHost" Height="86"
                           HorizontalAlignment="Stretch" SizeChanged="OnTankSizeChanged">
                         <Border CornerRadius="43" Background="{DynamicResource CardAltBrush}"
@@ -71,21 +80,32 @@
                                 <RectangleGeometry x:Name="TankClip" Rect="0,0,214,86" RadiusX="43" RadiusY="43" />
                             </Border.Clip>
                             <Grid>
-                                <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}">
+                                <!-- 液体：四档色标，顶端偏亮、底端深，中段不给台阶。
+                                     液面就是这条渐变的顶端，不是一条硬色块 —— 波浪在它上面只当
+                                     "水面高光"，所以液面和浅色空气区之间是连续过渡。 -->
+                                <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}"
+                                        ClipToBounds="True">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#5C9BFF" Offset="0" />
+                                            <GradientStop Color="#86B9FF" Offset="0" />
+                                            <GradientStop Color="#4C8DFF" Offset="0.28" />
+                                            <GradientStop Color="#2F5FB8" Offset="0.64" />
                                             <GradientStop Color="#123C7A" Offset="1" />
                                         </LinearGradientBrush>
                                     </Border.Background>
                                     <Grid>
+                                        <!-- 液面双波浪：前端 2.2s、后端 3.1s，几何与动画全部由
+                                             MemoryPanelView.xaml.cs 的 BuildLiquid / BuildWaveGeometry 生成，
+                                             这里只留可命名的宿主，重写不改这支动画链。
+                                             填色是半透明白：波浪起伏表现为水面高光，不再是一条
+                                             把浅色空气区和深色液体一分为二的实色曲线。 -->
                                         <Canvas Height="22" VerticalAlignment="Top" IsHitTestVisible="False">
-                                            <Path x:Name="WaveBack" Fill="#7CC8FF" Opacity="0.78">
+                                            <Path x:Name="WaveBack" Fill="#33FFFFFF" Opacity="0.85">
                                                 <Path.RenderTransform>
                                                     <TranslateTransform x:Name="WaveBackShift" />
                                                 </Path.RenderTransform>
                                             </Path>
-                                            <Path x:Name="WaveFront" Fill="#4C8DFF">
+                                            <Path x:Name="WaveFront" Fill="#59FFFFFF">
                                                 <Path.RenderTransform>
                                                     <TranslateTransform x:Name="WaveFrontShift" />
                                                 </Path.RenderTransform>
@@ -94,27 +114,49 @@
                                         <Canvas x:Name="BubbleLayer" IsHitTestVisible="False" />
                                     </Grid>
                                 </Border>
+
+                                <!-- 液面上方的柔光过渡带：高度与液体完全一致（保证底端贴合液面），
+                                     内部那条 34px 的带子用负上边距顶到液面之外，向上渐隐到透明。
+                                     宿主不裁剪，所以它能落在空气区；外侧 TankClip 仍按胶囊圆角收边。
+                                     这里只是液面上方 34px 的极淡色带，不是覆盖层：它和液体本身一起构成
+                                     空气区到液体的连续过渡，所以不存在一条能被看见的分界线。 -->
+                                <Grid VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}"
+                                      IsHitTestVisible="False">
+                                    <Border Height="34" VerticalAlignment="Top" Margin="0,-34,0,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
+                                                <GradientStop Color="#6B6FA8FF" Offset="0" />
+                                                <GradientStop Color="#266FA8FF" Offset="0.45" />
+                                                <GradientStop Color="#006FA8FF" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                </Grid>
+
+                                <!-- 罐体内侧立体暗角：上下极轻地压一层，不动中段，避免把渐变糊掉 -->
                                 <Border CornerRadius="43" IsHitTestVisible="False">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#26000000" Offset="0" />
-                                            <GradientStop Color="#00000000" Offset="0.18" />
-                                            <GradientStop Color="#00000000" Offset="0.82" />
-                                            <GradientStop Color="#16000000" Offset="1" />
+                                            <GradientStop Color="#14000000" Offset="0" />
+                                            <GradientStop Color="#00000000" Offset="0.16" />
+                                            <GradientStop Color="#00000000" Offset="0.84" />
+                                            <GradientStop Color="#0E000000" Offset="1" />
                                         </LinearGradientBrush>
                                     </Border.Background>
                                 </Border>
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="{Binding PercentText}" FontSize="26" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Border VerticalAlignment="Bottom" Height="{Binding LiquidFillHeight}"
-                                ClipToBounds="True" IsHitTestVisible="False">
+                        <!-- 唯一读数：深蓝圆角衬底 + 白字。衬底取液体同色系（#102A52），
+                             压在浅色空气区或深蓝液体上都成立；白字对它约 12:1，是全页唯一的使用率。
+                             满罐时衬底与液体同色系、边界会糊，所以外面再压一圈 1px 的淡白描边，
+                             在深蓝里划出形状，在浅色区里几乎看不见。 -->
+                        <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                                CornerRadius="15" Padding="14,1,14,2"
+                                Background="#F0102A52" BorderBrush="#30FFFFFF" BorderThickness="1"
+                                IsHitTestVisible="False">
                             <TextBlock Text="{Binding PercentText}" FontSize="26" FontWeight="Bold"
-                                       Foreground="White" Height="86" TextAlignment="Center"
-                                       HorizontalAlignment="Stretch" VerticalAlignment="Bottom" />
+                                       Foreground="White" HorizontalAlignment="Center" />
                         </Border>
                     </Grid>
 
