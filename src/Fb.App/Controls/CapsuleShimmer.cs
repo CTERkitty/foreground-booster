@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Fb.App.Controls;
 
@@ -106,6 +107,42 @@ public sealed class CapsuleShimmer : FrameworkElement
         IsHitTestVisible = false;
         SnapsToDevicePixels = false;
         Focusable = false;
+
+        // T34：流光动画原先由 App.xaml CapsuleToggle 模板里的 EventTrigger 驱动，
+        // 但那里的 Storyboard.TargetName="Shimmer" 在 Loaded 广播时解析不到模板 NameScope，
+        // 抛 InvalidOperationException 直接把应用打崩。改为控件自身 Loaded 时启动——
+        // 参数（6s 匀速转一圈 / 3s 来回光片 / 30fps）原样保留。
+        Loaded += (_, _) => StartShimmerAnimations();
+    }
+
+    /// <summary>
+    /// 启动两条流光动画：楔形匀速转一圈（6s）、光片沿切边来回滑（3s，QuadraticEase）。
+    /// 两者都是 Forever 循环。<see cref="IsActive"/> 为 false 时 <see cref="OnRender"/> 直接返回，
+    /// 动画本身不产生视觉开销。
+    /// </summary>
+    private void StartShimmerAnimations()
+    {
+        var sweep = new DoubleAnimation
+        {
+            From = 0.0,
+            To = 360.0,
+            Duration = TimeSpan.FromSeconds(6.0),
+            RepeatBehavior = RepeatBehavior.Forever,
+        };
+        Timeline.SetDesiredFrameRate(sweep, 30);
+        BeginAnimation(SweepAngleProperty, sweep);
+
+        var slide = new DoubleAnimation
+        {
+            From = 0.0,
+            To = 1.0,
+            Duration = TimeSpan.FromSeconds(3.0),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut },
+        };
+        Timeline.SetDesiredFrameRate(slide, 30);
+        BeginAnimation(SlideProgressProperty, slide);
     }
 
     public double SweepAngle

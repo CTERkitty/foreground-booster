@@ -770,6 +770,26 @@ public static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
+    /// <summary>BringWindowToTop: 把窗口提到 Z 序顶端（不改变键盘焦点归属）。</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool BringWindowToTop(IntPtr hWnd);
+
+    /// <summary>
+    /// AttachThreadInput: 把两个线程的输入队列临时接在一起。接上之后，本线程就有资格
+    /// 替对方窗口改前台（SetForegroundWindow 的「前台权限」是 Win32 出了名的难拿：
+    /// 只有「最近被用户点过/敲过键」的进程才允许抢前台，托盘双击、第二次启动这类
+    /// 场景里调用方往往不是那个进程，光调 SetForegroundWindow 会被系统静默拒绝）。
+    /// 用完必须Detach，否则两条线程的输入会互相干扰。
+    /// </summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool fAttach);
+
+    /// <summary>GetCurrentThreadId: 本线程的 Win32 线程 id（注意不是 CLR 的托管线程 id）。</summary>
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
+
     /// <summary>PostMessageW: 异步投递消息，不阻塞、不等对方处理（菜单关闭后补 WM_NULL 用）。</summary>
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

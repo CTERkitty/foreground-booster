@@ -257,7 +257,7 @@ public sealed class TrayService : IDisposable
             _window.WindowState = WindowState.Normal;
         }
 
-        _window.Activate();
+        ForegroundForcer.Force(_window);
     }
 
     private static void OnUi(Action action)

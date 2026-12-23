@@ -13,6 +13,20 @@ public partial class App : Application
 {
     private Mutex? _singleInstance;
 
+    /// <summary>
+    /// 唤醒通道（2026-12-23 修复「窗口一直打不开」）：用户点关闭只是 <c>Hide()</c> 进托盘，
+    /// 进程还活着；之后再双击快捷方式，新进程命中单实例互斥后不能再只是弹框退出——
+    /// 否则被隐藏的窗口永远出不来，用户只能整个退出程序再重开。现在第二次启动 <c>Set()</c>
+    /// 这条命名事件，运行实例的后台监听线程（<see cref="WakeUiLoop"/>）收到后把主窗口唤回前台。
+    /// 事件在互斥判定**之前**打开或创建（<see cref="EventWaitHandle.TryOpenExisting"/> 失败才新建），
+    /// 不存在「首实例还没来得及建事件」的竞态；两条进程拿到的是同一个内核事件。
+    /// </summary>
+    private const string WakeUiEventName = @"Local\ForegroundBooster.WakeUi";
+
+    private EventWaitHandle? _wakeUi;
+
+    private Thread? _wakeUiThread;
+
     public static new App Current => (App)Application.Current;
 
     public UiSettingsStore Settings { get; private set; } = null!;
@@ -49,15 +63,38 @@ public partial class App : Application
             }
         }
 
+        // 事件先于互斥体创建：「事件是否存在」被用来判断占着单实例锁的实例是不是
+        // 认识唤醒通道的本版本。先建事件再抢锁，两个本版本进程同时冷启动也不会误判。
+        var wakeEventExisted = EventWaitHandle.TryOpenExisting(WakeUiEventName, out var existingWake);
+        _wakeUi = wakeEventExisted
+            ? existingWake
+            : new EventWaitHandle(false, EventResetMode.AutoReset, WakeUiEventName);
+
         _singleInstance = new Mutex(initiallyOwned: true, @"Local\ForegroundBooster.Ui", out var isFirst);
+
         if (!isFirst)
         {
             // 开机自启时可能有两条启动通道同时拉起来（Run 项 + 启动文件夹），
-            // 第二条静默退出，绝不在用户刚登录时弹框。
+            // 第二条静默退出，绝不在用户刚登录时弹框、也不弹窗口（本就要驻留托盘）。
             if (!isAutoStart)
             {
-                MessageBox.Show("前台增效器已经在运行（看系统托盘图标）。\n\n这次启动不再打开第二个窗口。",
-                    "前台增效器", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (wakeEventExisted)
+                {
+                    // 手动二次启动：通知运行实例把主窗口唤到前台（窗口 popping up 本身就是反馈，
+                    // 不再弹「已经在运行」的框）。运行实例若正在退出、来不及响应，用户再点一次
+                    // 即可——那时互斥已释放，会走正常首启路径。
+                    _wakeUi!.Set();
+                }
+                else
+                {
+                    // 没有唤醒事件：占着单实例锁的是**旧版本**实例（例如以前部署留下的备份 exe，
+                    // 它不认识唤醒通道）。此时静默退出＝用户双击图标毫无反应，必须明确告诉用户
+                    // 是谁在挡路、怎么让路，不能再假装无事发生。
+                    MessageBox.Show(
+                        "检测到旧版本的前台增效器仍在运行。\n\n"
+                        + "请右键任务栏通知区域里的前台增效器图标 →「退出并恢复」，然后再打开本程序。",
+                        "前台增效器", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
             }
 
             Shutdown();
@@ -103,6 +140,11 @@ public partial class App : Application
         Shell = new Fb.App.MainWindow { DataContext = ViewModel };
         MainWindow = Shell;
         Shell.Show();
+
+        // 唤醒监听线程：等第二次启动的 Set（见 WakeUiEventName 注释）。
+        // 后台线程——进程退出时随进程回收，不会拖住 ExitAndRestoreAsync。
+        _wakeUiThread = new Thread(WakeUiLoop) { IsBackground = true, Name = "wake-ui" };
+        _wakeUiThread.Start();
 
         // 先把托盘建起来，再决定要不要隐藏窗口。反过来做过一版，结果托盘初始化失败时
         // 用户既看不到窗口也看不到图标 —— 开机自启就变成「完全没反应」。
@@ -205,33 +247,11 @@ public partial class App : Application
     {
         try
         {
-            var summary = await ViewModel.ExitAndRestoreAsync();
-            if (summary is null)
-            {
-                MessageBox.Show("没有记录到需要恢复的改动。程序将退出。", "前台增效器",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            else if (summary.HasResidual)
-            {
-                var lines = summary.Rows
-                    .Where(r => r.Status.StartsWith("跳过", StringComparison.Ordinal))
-                    .Select(r => "· " + r.Name + " (" + r.Pid + ") " + r.Field + "：" + r.Status)
-                    .Take(12)
-                    .ToArray();
-                var text = "有 " + (summary.Residual + summary.Failed) + " 项没能自动恢复：\n\n"
-                           + string.Join("\n", lines)
-                           + "\n\n原因见主窗表格与日志。仍然退出吗？";
-                if (!ShellServices.AskYesNo(text, "退出前发现未恢复项"))
-                {
-                    ViewModel.PostStatus("已取消退出：请在主窗检查未恢复项后再决定。");
-                    return;
-                }
-            }
-            else
-            {
-                MessageBox.Show("恢复完成：" + summary.Summary + "\n\n程序将退出。", "前台增效器",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
-            }
+            // 退出提示框按用户要求（2026-12-23）全部去掉：原来三种提醒——
+            // 「没有记录到需要恢复的改动」/「发现未恢复项，仍然退出吗？」/「恢复完成」——
+            // 用户反馈没什么用：恢复结果在主窗表格与日志里都查得到，点退出就该安静地退。
+            // 恢复失败（下面 catch）仍弹错误框，那种情况需要用户看一眼。
+            await ViewModel.ExitAndRestoreAsync();
         }
         catch (Exception ex)
         {
@@ -282,8 +302,58 @@ public partial class App : Application
     {
         Log.Info("event=app-exited code=" + e.ApplicationExitCode);
         Log.Shutdown(TimeSpan.FromMilliseconds(500));
+        _wakeUi?.Dispose();
         _singleInstance?.Dispose();
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// 唤醒监听线程主循环：每当第二次启动 <c>Set()</c> 事件，就把主窗口唤回前台，
+    /// 与托盘菜单「显示主窗口」（TrayService.ShowShell）同一套动作。
+    /// 事件被 Dispose 时 <c>WaitOne</c> 抛 <see cref="ObjectDisposedException"/>——
+    /// 只发生在退出阶段，后台线程直接退出即可。
+    /// </summary>
+    private void WakeUiLoop()
+    {
+        try
+        {
+            while (true)
+            {
+                _wakeUi!.WaitOne();
+                Dispatcher.BeginInvoke(ShowUiFromWake);
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void ShowUiFromWake()
+    {
+        // 退出恢复已经开跑（RealExit=true）：窗口马上要关，别再把它弹回来闪一下。
+        if (RealExit)
+        {
+            return;
+        }
+
+        var win = Shell;
+        if (win is null)
+        {
+            return;
+        }
+
+        if (!win.IsVisible)
+        {
+            win.Show();
+        }
+
+        if (win.WindowState == WindowState.Minimized)
+        {
+            win.WindowState = WindowState.Normal;
+        }
+
+        ForegroundForcer.Force(win);
+        Log.Info("event=wake-ui-shown");
     }
 
     /// <summary>验收辅助：FB_UI_ONLY_PIDS=123,456 时只对这几个进程动手（默认空=按策略全量）。</summary>

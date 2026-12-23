@@ -2508,7 +2508,7 @@ event=engine-initial-apply rows=576 decisions=288
 | 项 | 结果 |
 |---|---|
 | `build.ps1 -Target Build` | exit 0，**0 警告 0 错误** |
-| `build.ps1 -Target Test` | **359/359 PASS，0 failed，RESULT: PASS**（348 → 359，新增 11 条 `GateJournalTests`，未删任何用例） |
+| `build.ps1 -Target Test` | **360/360 PASS，0 failed，RESULT: PASS**（348 → 360，新增 12 条 `GateJournalTests`，未删任何用例） |
 
 ### 55.3 新增用例覆盖（11 条）
 

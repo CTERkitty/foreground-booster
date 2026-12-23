@@ -307,29 +307,11 @@
                             <ControlTemplate.Triggers>
                                 <!-- T34：常驻流光。DesiredFrameRate=30 是刻意的：按钮一直在窗口里，
                                      60fps 全速重绘几何对"空闲 CPU"没有收益，30fps 在视觉上已经连贯。 -->
-                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <!-- T34：楔形**匀速**转一圈（6s）。设计模板原本是 15/35/65/85%
-                                                 的间歇节奏（转 90° → 停 → 转 180° → 停），在 620×76 的大按钮上
-                                                 那两个停顿被看成"卡住一下"，用户明确要求连贯，故改为连续旋转。 -->
-                                            <DoubleAnimation Storyboard.TargetName="Shimmer"
-                                                             Storyboard.TargetProperty="SweepAngle"
-                                                             From="0" To="360" Duration="0:0:6"
-                                                             RepeatBehavior="Forever"
-                                                             Timeline.DesiredFrameRate="30" />
-                                            <DoubleAnimation Storyboard.TargetName="Shimmer"
-                                                             Storyboard.TargetProperty="SlideProgress"
-                                                             From="0" To="1" Duration="0:0:3"
-                                                             AutoReverse="True" RepeatBehavior="Forever"
-                                                             Timeline.DesiredFrameRate="30">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <QuadraticEase EasingMode="EaseInOut" />
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </EventTrigger>
+                                <!-- T34 流光动画改由 CapsuleShimmer 自己在 Loaded 时启动（见 CapsuleShimmer.cs）。
+                                     原因：放在这里的 EventTrigger(FrameworkElement.Loaded) 在模板实例化后广播 Loaded 时，
+                                     Storyboard 的 TargetName="Shimmer" 解析不到模板 NameScope 里的名字，抛
+                                     InvalidOperationException 直接把应用打崩。控件自启动画后不再依赖这条名称解析，
+                                     参数（6s 匀速转一圈 / 3s 来回光片 / 30fps）原样保留。 -->
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="Hover" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="Hi" Property="Opacity" Value="1" />

@@ -342,7 +342,61 @@ public partial class MainWindow : Window
 
     // ---- 自绘 mac 三点：红=关闭（最小化到托盘）、黄=最小化、绿=最大化/还原 ----
 
-    private void OnCloseDot(object sender, System.Windows.Input.MouseButtonEventArgs e) => Close();
+    /// <summary>关闭动画进行中标志：动画期间忽略重复点击，完成后复位。</summary>
+    private bool _closeAnimRunning;
+
+    /// <summary>
+    /// 红点关闭：动画优先（用户要求 2026-12-23）——先播「缩小 + 淡出」关闭动画（~260ms），
+    /// 播完才执行真正的关闭动作（<c>Close()</c> → <see cref="OnClosing"/> 拦截 → 隐藏进托盘）。
+    /// 缩放挂在 ShellRoot（分层窗口的可见外形）上：RenderTransform 在裁剪之后生效，
+    /// 圆角随整体等比缩、不会变形；完成后复位不透明度与变换，托盘再唤出时窗口如常。
+    /// </summary>
+    private void OnCloseDot(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_closeAnimRunning)
+        {
+            return;
+        }
+
+        _closeAnimRunning = true;
+
+        var scale = new ScaleTransform(1.0, 1.0);
+        ShellRoot.RenderTransform = scale;
+        ShellRoot.RenderTransformOrigin = new Point(0.5, 0.5);
+
+        var easing = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var duration = new Duration(TimeSpan.FromMilliseconds(260));
+        var storyboard = new Storyboard();
+
+        var fade = new DoubleAnimation(1.0, 0.0, duration) { EasingFunction = easing };
+        Storyboard.SetTarget(fade, ShellRoot);
+        Storyboard.SetTargetProperty(fade, new PropertyPath(UIElement.OpacityProperty));
+        storyboard.Children.Add(fade);
+
+        var shrinkX = new DoubleAnimation(1.0, 0.9, duration) { EasingFunction = easing };
+        Storyboard.SetTarget(shrinkX, scale);
+        Storyboard.SetTargetProperty(shrinkX, new PropertyPath(ScaleTransform.ScaleXProperty));
+        storyboard.Children.Add(shrinkX);
+
+        var shrinkY = new DoubleAnimation(1.0, 0.9, duration) { EasingFunction = easing };
+        Storyboard.SetTarget(shrinkY, scale);
+        Storyboard.SetTargetProperty(shrinkY, new PropertyPath(ScaleTransform.ScaleYProperty));
+        storyboard.Children.Add(shrinkY);
+
+        storyboard.Completed += (_, _) =>
+        {
+            // 必须先把动画清掉再复位：storyboard 播完后动画值仍**保持**在目标属性上
+            //（默认 HoldEnd），只赋 ShellRoot.Opacity = 1 是局部值，压不过动画值，
+            // 窗口会以「可见但全透明」的样子回到用户面前——看起来就是「关进托盘后再也打不开」。
+            ShellRoot.BeginAnimation(UIElement.OpacityProperty, null);
+            ShellRoot.Opacity = 1.0;
+            ShellRoot.RenderTransform = null;
+            _closeAnimRunning = false;
+            Close();
+        };
+
+        storyboard.Begin();
+    }
 
     private void OnMinimizeDot(object sender, System.Windows.Input.MouseButtonEventArgs e)
         => WindowState = WindowState.Minimized;
