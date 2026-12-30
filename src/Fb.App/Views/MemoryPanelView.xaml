@@ -27,19 +27,19 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- 左·上：状态文字（清理期间显示"正在清理…"）。
-                         文案刻意短（VM 里初值只有"还没有清理记录"）—— 左栏窄，长句会被挤成两行。 -->
+                    <!-- 左·上：状态文字行保留（清理成功后显示「已释放 xxx MB」等结果），
+                         但两段提示字已按用户要求删除：初值不再显示「还没有清理记录」，
+                         清理期间不再显示「正在清理…」（VM 里 CleanStatusText 对应阶段返回空串），
+                         清理状态改由清理按钮自身的形变（清理 → 清理中）表达。 -->
                     <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,0,48,14"
                                Text="{Binding CleanStatusText}" TextAlignment="Center" VerticalAlignment="Bottom"
                                FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
 
-                    <!-- 左·下：清理按钮（垂直居中于 Row1 → 与右侧液体胶囊中心齐平）。
-                         右边距必须与上面那行文字**相同**（48），否则两者可用宽度不同、
-                         各自居中的中心会差 36px，看起来就是"文字和按钮对不齐"。 -->
+                    <!-- 左·下：清理按钮（垂直居中于 Row1 → 与右侧液体胶囊中心齐平）。 -->
                     <Button x:Name="CleanButton" Grid.Row="1" Grid.Column="0" Margin="0,0,48,0"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Style="{StaticResource DownloadRingButton}"
-                            Command="{Binding CleanNowCommand}" Content="{Binding CleanButtonText}" />
+                            Style="{StaticResource CopyMorphButton}"
+                            Command="{Binding CleanNowCommand}" />
 
                     <!-- 右·上：可用 / 已用 两项（下边距 14 拉开与胶囊的距离）。
                          重写说明：原来这里是「可用 / 已用 / 使用率」三列，使用率百分比在页面上

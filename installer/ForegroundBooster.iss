@@ -19,7 +19,7 @@
 ; ============================================================
 
 #define MyAppExe "ForegroundBooster.exe"
-#define MyAppVersion "1.2.38"
+#define MyAppVersion "1.2.39"
 
 [Setup]
 ; --- 应用标识 ---

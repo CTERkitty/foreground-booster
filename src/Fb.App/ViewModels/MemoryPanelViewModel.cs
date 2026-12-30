@@ -40,12 +40,13 @@ public sealed class MemoryPanelViewModel : ObservableObject
     /// 之后 10 分钟内再重复按，执行低优先级的清理（不必再提示）。
     /// </summary>
     private DateTime _lastDeepCleanTime = DateTime.MinValue;
-    private string _cleanButtonText = "立即清理";
     private bool _cleanJustFinished;
 
-    /// <summary>清理过程中按钮动画的最短展示时长（毫秒）：收缩 0.58s + 进度环 0.82s，留一点余量。</summary>
+    /// <summary>清理过程中按钮动画的最短展示时长（毫秒）：T42 形变动画总时长约 0.66s，留一点余量。</summary>
     private const int MinButtonAnimMs = 1500;
-    private string _resultHeadline = "还没有清理记录";
+    /// <summary>结果标题。初值留空（用户要求删掉「还没有清理记录」提示）；
+    /// 清理成功后写入「已释放 xxx MB」等真实结果。</summary>
+    private string _resultHeadline = string.Empty;
     private string _resultDetail = string.Empty;
     private string _skipCountsText = string.Empty;
     private string _cooldownText = string.Empty;
@@ -393,26 +394,42 @@ public sealed class MemoryPanelViewModel : ObservableObject
 
     // ---------------- 清理 ----------------
 
-    public string CleanButtonText
-    {
-        get => _cleanButtonText;
-        private set => SetProperty(ref _cleanButtonText, value);
-    }
-
     /// <summary>
-    /// 是否正在清理（T37）。供清理按钮切换形态：待发胶囊 → 收缩成圆 + 进度环 → 对勾 → 弹回胶囊。
+    /// 是否正在清理（T37）。T42 起清理按钮的形变改由 <see cref="CleanMorphActive"/> 驱动，
+    /// 这个属性只供状态文字与命令门禁使用。
     /// </summary>
     public bool IsCleaning => _cleaning;
 
     /// <summary>
-    /// 清理刚完成（T38）：按钮在这段时间显示"满圈 + 对勾"的成功态，约 1.2 秒后自动复位
-    /// （模板里是停 1.18s 再舒展回胶囊）。
+    /// 清理刚完成（T38）：按钮在这段时间保持"已清理"落定态，停约 1.8 秒后自动复位回待机
+    /// （与设计模板的 1.8s 停留一致）。
     /// </summary>
     public bool CleanJustFinished
     {
         get => _cleanJustFinished;
-        private set => SetProperty(ref _cleanJustFinished, value);
+        private set
+        {
+            if (SetProperty(ref _cleanJustFinished, value))
+            {
+                OnPropertyChanged(nameof(CleanMorphActive));
+            }
+        }
     }
+
+    /// <summary>
+    /// T42：变形清理按钮是否处于"已清理"激活态 —— 正在清理，或刚清理完还在停留窗口内。
+    /// 按钮 ControlTemplate 用这一个条件同时驱动形变动画与复位动画：两个旧状态
+    /// （IsCleaning / CleanJustFinished）交接时它保持为真，落定态不会被触发器退出
+    /// 在半路拉回待机（旧版"第二次不播动画"的成因）。
+    /// </summary>
+    public bool CleanMorphActive => _cleaning || _cleanJustFinished;
+
+    /// <summary>
+    /// T42：系统是否关闭了动画（WPF 里对应 SystemParameters.ClientAreaAnimation，
+    /// 即设计模板 prefers-reduced-motion 的等价物）。为真时清理按钮不播任何过渡，
+    /// 直接定格在"已清理"落定态（用户要求：减少动效时定格在已复制态）。
+    /// </summary>
+    public bool ReducedMotion => !System.Windows.SystemParameters.ClientAreaAnimation;
 
     public string ResultHeadline
     {
@@ -427,10 +444,11 @@ public sealed class MemoryPanelViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 清理区那一行文字（T38）：清理期间显示「正在清理…」，其余时间显示结果/引导语。
-    /// 之前是按钮下方单独一行提示，现在按钮移到了文字下方，两者并成同一行更紧凑。
+    /// 清理区那一行文字：清理成功后显示结果标题；清理期间与初值阶段都为空
+    /// （用户要求删掉「正在清理…」与「还没有清理记录」两段提示，
+    /// 清理状态改由清理按钮自身的形变「清理 → 清理中」表达）。
     /// </summary>
-    public string CleanStatusText => _cleaning ? "正在清理…" : _resultHeadline;
+    public string CleanStatusText => _cleaning ? string.Empty : _resultHeadline;
 
     public string ResultDetail
     {
@@ -466,9 +484,9 @@ public sealed class MemoryPanelViewModel : ObservableObject
 
         _cleaning = true;
         var buttonWatch = System.Diagnostics.Stopwatch.StartNew();
-        CleanButtonText = "正在清理…";
         OnPropertyChanged(nameof(IsCleaning));
-            OnPropertyChanged(nameof(CleanStatusText));
+        OnPropertyChanged(nameof(CleanMorphActive));
+        OnPropertyChanged(nameof(CleanStatusText));
         CleanNowCommand.RaiseCanExecuteChanged();
         try
         {
@@ -509,21 +527,23 @@ public sealed class MemoryPanelViewModel : ObservableObject
             }
 
             _cleaning = false;
-            CleanButtonText = "立即清理";
             OnPropertyChanged(nameof(IsCleaning));
             OnPropertyChanged(nameof(CleanStatusText));
             CleanNowCommand.RaiseCanExecuteChanged();
             RefreshAutoState();
-            // T38：成功后让按钮停在"满圈 + 对勾"约 1.2 秒（模板 1.18s），然后自动舒展回胶囊。
+            // T42：这里**不**单独通知 CleanMorphActive —— 紧接着 CleanJustFinished 置真时
+            // 由它的 setter 统一通知，两个状态重叠、按钮不经过待机态，形变动画不会
+            // 复位一次再重播（对应 ResetFinishedLaterAsync 里 2→1 不复位的既有决定）。
+            // 成功后让按钮停在"已清理"落定态约 1.8 秒，然后自动复位回待机。
             CleanJustFinished = true;
             _ = ResetFinishedLaterAsync();
         }
     }
 
-    /// <summary>清理结束后把成功态复位（T38）。等 1.2 秒是照模板的停留时长。</summary>
+    /// <summary>清理结束后把成功态复位（T38）。等 1.8 秒是照模板的停留时长。</summary>
     private async Task ResetFinishedLaterAsync()
     {
-        await Task.Delay(1200);
+        await Task.Delay(1800);
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher is null)
         {
