@@ -174,14 +174,20 @@ public sealed class Restorer
 
         var changes = session.Changes;
         var entries = new List<RestoreEntry>(changes.Count);
+        var residuals = new List<RestoreEntry>();
 
         // Reverse replay: the newest intent produced the current value, so it is undone first.
         for (var i = changes.Count - 1; i >= 0; i--)
         {
             var entry = RestoreOne(changes[i]);
             entries.Add(entry);
-            WriteDiagnostic(session.SessionId, entry);
+            if (entry.Outcome.IsResidual())
+            {
+                residuals.Add(entry);
+            }
         }
+
+        WriteResidualSummary(session.SessionId, residuals);
 
         var closeAppended = false;
         string? appendError = null;
@@ -201,9 +207,15 @@ public sealed class Restorer
         };
     }
 
-    private static void WriteDiagnostic(string sessionId, RestoreEntry entry)
+    /// <summary>
+    /// 把同一会话里的残留条目聚合成每（字段、令牌、错误）一条 WARN。
+    /// 旧写法逐条各写一行：2026-12-29 实机一次回滚 0.5 秒刷了 20 行
+    /// （MemoryPriority / PowerThrottling 各 10 行），日志被噪声淹没；聚合后
+    /// 典型只剩 1～2 行，字段、令牌、错误与涉及进程数仍然保留。逐条明细仍进会话日志。
+    /// </summary>
+    private static void WriteResidualSummary(string sessionId, List<RestoreEntry> residuals)
     {
-        if (!entry.Outcome.IsResidual())
+        if (residuals.Count == 0)
         {
             return;
         }
@@ -215,13 +227,20 @@ public sealed class Restorer
                 return;
             }
 
-            var detail = entry.Detail?.Replace("\r", "\\r").Replace("\n", "\\n") ?? "";
-            Log.Warn("event=snapshot-restore-residual session=" + sessionId
-                + " pid=" + entry.Pid
-                + " field=" + entry.Field.Name()
-                + " token=" + entry.Token
-                + " error=" + entry.Error.Token()
-                + " detail=\"" + detail.Replace("\"", "'") + "\"");
+            foreach (var group in residuals
+                .GroupBy(entry => (Field: entry.Field.Name(), Token: entry.Token, Error: entry.Error.Token()))
+                .OrderBy(group => group.Key.Field, StringComparer.Ordinal))
+            {
+                var pids = group.Select(entry => entry.Pid).Distinct().ToList();
+                var shown = pids.Count > 6 ? pids.Take(6).ToList() : pids;
+                Log.Warn("event=snapshot-restore-residual session=" + sessionId
+                    + " field=" + group.Key.Field
+                    + " token=" + group.Key.Token
+                    + " error=" + group.Key.Error
+                    + " count=" + group.Count()
+                    + " pids=" + string.Join(",", shown)
+                    + (pids.Count > shown.Count ? ",+" + (pids.Count - shown.Count) + "more" : ""));
+            }
         }
         catch
         {

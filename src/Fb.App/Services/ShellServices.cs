@@ -131,8 +131,9 @@ public static class ShellServices
                     // Run 项和快捷方式已经被删掉，用户的自启就凭空没了。
                     if (!TryInstallLogonTask(exe, runAsAdmin: true, out var adminDetail))
                     {
-                        message = "设为「以管理员权限自启」失败：" + adminDetail
-                            + "。需要先「以管理员重新启动」，再打开这个开关。原来的自启设置没有改动。";
+                        message = "当前权限建不了最高权限的自启任务：" + adminDetail
+                            + "。已记住「以管理员权限自启」；点「以管理员重新启动」后，"
+                            + "下次启动会自动补建，不用再回来拨开关。原来的自启通道没有改动。";
                         return false;
                     }
 
@@ -322,6 +323,55 @@ public static class ShellServices
     }
 
     /// <summary>
+    /// 读登录计划任务的「空闲结束即停」开关（<c>IdleSettings.StopOnIdleEnd</c>）；
+    /// 任务不在或读不到返回 null。2026-12-30 起新建/重建的任务显式关掉它；
+    /// 自愈用它发现旧任务带系统默认的空闲终结条件并按档位重建。
+    /// </summary>
+    private static bool? QueryLogonTaskIdleStopEnabled()
+    {
+        try
+        {
+            var root = ConnectTaskRoot();
+            if (root is null)
+            {
+                return null;
+            }
+
+            var task = root.GetType().InvokeMember("GetTask", BindingFlags.InvokeMethod, null, root,
+                new object[] { LogonTaskPath });
+            if (task is null)
+            {
+                return null;
+            }
+
+            var definition = task.GetType().InvokeMember("Definition", BindingFlags.GetProperty, null, task, null);
+            if (definition is null)
+            {
+                return null;
+            }
+
+            var settings = definition.GetType().InvokeMember("Settings", BindingFlags.GetProperty, null, definition, null);
+            if (settings is null)
+            {
+                return null;
+            }
+
+            var idle = settings.GetType().InvokeMember("IdleSettings", BindingFlags.GetProperty, null, settings, null);
+            if (idle is null)
+            {
+                return null;
+            }
+
+            var value = idle.GetType().InvokeMember("StopOnIdleEnd", BindingFlags.GetProperty, null, idle, null);
+            return value is bool b ? b : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// 读计划任务动作里记着的 exe 路径；任务不存在或读不到返回 null。
     /// 用来发现「用户把程序挪到别的目录后，旧任务还指着老路径」。
     /// </summary>
@@ -479,6 +529,17 @@ public static class ShellServices
                 Set(settings, "ExecutionTimeLimit", "PT0S");
                 Set(settings, "DisallowStartIfOnBatteries", false);
                 Set(settings, "StopIfGoingOnBatteries", false);
+
+                // 空闲条件必须显式关掉「空闲结束即停」：系统默认模板是 StopOnIdleEnd=true，
+                // 用户从空闲回到座位时 Task Scheduler 会把常驻实例杀掉（2026-12-29 实机：
+                // 会话无退出日志地消失，直到下次登录才回来）。前台增效器要一直驻留托盘，
+                // 空闲期还要做待命页清理，不能被空闲条件终结。
+                var idle = Get(settings, "IdleSettings");
+                if (idle is not null)
+                {
+                    Set(idle, "StopOnIdleEnd", false);
+                    Set(idle, "RestartOnIdle", false);
+                }
             }
 
             dynamic trigger = definition.Triggers.Create(9);   // 9 = TASK_TRIGGER_LOGON
@@ -521,9 +582,15 @@ public static class ShellServices
                 text.IndexOf("E_ACCESSDENIED", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 text.IndexOf("拒绝访问", StringComparison.Ordinal) >= 0)
             {
-                detail = "已有同名计划任务由管理员创建，当前权限改不了。"
-                    + "用「以管理员重新启动」再打开一次设置页开关即可永久修好"
-                    + "（重建时会把控制权交回当前用户）。原始错误：" + text;
+                // 同样报 0x80070005 的两种情形，修法不同，文案要分开：
+                //  a) 任务本来就在（多半由管理员创建）：当前权限连改都改不了；
+                //  b) 任务不在、当前权限建不了最高权限的新任务：提权后下次启动自愈会补建。
+                detail = IsLogonTaskInstalled()
+                    ? "已有同名计划任务由管理员创建，当前权限改不了。"
+                        + "用「以管理员重新启动」再打开一次设置页开关即可永久修好"
+                        + "（重建时会把控制权交回当前用户）。原始错误：" + text
+                    : "当前权限建不了最高权限的登录计划任务。"
+                        + "点「以管理员重新启动」后，下次启动会自动补建，不用再拨开关。原始错误：" + text;
                 return false;
             }
 
@@ -660,11 +727,21 @@ public static class ShellServices
     }
 
     /// <summary>
-    /// 启动时自愈：用户把程序整个拷到别的目录（或换台电脑拷回来）后，旧通道还指着老路径，
-    /// 开机就会启动失败。这里发现「自启已开启但路径不符」就按当前 exe 重写三条通道。
-    /// 只修已有的，绝不凭空创建——自启默认仍然是关的。
+    /// 启动时自愈：按**持久化的用户意图**（config 的 <c>autoStartEnabled</c> + 管理员档）决定修不修通道。
+    ///
+    /// <para>
+    /// 门槛是意图而不是「通道还在不在」：通道被整体清空（重装/升级时卸载器删除、外部清理工具）后，
+    /// 旧版会把自启当成关着、自愈直接返回，用户开过的自启就这么静默丢失（2026-12-29 本机实测：
+    /// 三处全空、config 只记着管理员档意图，开机自然什么都不会发生）。现在：意图在、通道缺就重建；
+    /// 意图关、通道在就清掉；都一致就不动。
+    /// </para>
+    /// <para>
+    /// 管理员档重建最高权限计划任务需要本次进程是管理员；不是时把原因记进
+    /// <see cref="LastRepairFailure"/>，设置页的警告条会显示出来（<c>AutostartAudit</c>），
+    /// 用户点一次「以管理员重新启动」，下次启动的自愈就自动补建。
+    /// </para>
     /// </summary>
-    public static void RepairAutoStartIfNeeded(bool runAsAdmin = false)
+    public static void RepairAutoStartIfNeeded(bool runAsAdmin, bool intentEnabled)
     {
         // 自愈是这个类里唯一"可能悄悄改动自启实况"的启动期动作，且它跑在
         // SettingsViewModel 构造之后（见 App.OnStartup），所以必须推进代数，
@@ -673,11 +750,6 @@ public static class ShellServices
         BumpAutostartStateVersion();
         try
         {
-            if (!IsAutoStartEnabled())
-            {
-                return;
-            }
-
             var exe = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(exe))
             {
@@ -685,130 +757,108 @@ public static class ShellServices
             }
 
             var taskExe = QueryLogonTaskExe();
-
-            // 管理员档只走计划任务这一条通道：TrySetAutoStart 在管理员档下会删掉 Run 项与
-            // 启动文件夹快捷方式（explorer 拉起它们时会撞上「以管理员身份运行」标记并弹 UAC），
-            // 所以这里只校验任务——路径对不对、运行级别是不是最高。
-            if (runAsAdmin)
-            {
-                var taskLevel = QueryLogonTaskRunLevel();
-                var adminTaskOk = !string.IsNullOrWhiteSpace(taskExe)
-                    && string.Equals(taskExe, exe, StringComparison.OrdinalIgnoreCase)
-                    && taskLevel == 1;
-
-                Log.Debug("event=autostart-check scope=admin exe=" + exe
-                    + " task=" + (taskExe ?? "<none>")
-                    + " runLevel=" + (taskLevel?.ToString() ?? "<none>")
-                    + " needRepair=" + (!adminTaskOk));
-
-                if (adminTaskOk)
-                {
-                    return;
-                }
-
-                if (TryInstallLogonTask(exe, runAsAdmin: true, out var adminDetail))
-                {
-                    Log.Info("event=autostart-task-repaired scope=admin exe=" + exe);
-                }
-                else
-                {
-                    LastRepairFailure = adminDetail;
-                    Log.Warn("event=autostart-task-repair-failed scope=admin exe=" + exe + " | " + adminDetail);
-                }
-
-                return;
-            }
-
-            // 三处各自独立比对。之前只比 Run 项，后果是：Run 项已经改成新路径就算「没漂移」，
-            // 而登录计划任务还指着老路径（本机实测 LastResult=-2147024894 = 0x80070002 文件找不到）
-            // 被白白放过，每次登录都失败一次。
-            var mismatch = false;
-
-            if (!string.IsNullOrWhiteSpace(taskExe) &&
-                !string.Equals(taskExe, exe, StringComparison.OrdinalIgnoreCase))
-            {
-                mismatch = true;
-            }
-
+            var taskLevel = QueryLogonTaskRunLevel();
             var shortcutTarget = QueryStartupShortcutTarget();
-            if (!string.IsNullOrWhiteSpace(shortcutTarget) &&
-                !string.Equals(shortcutTarget, exe, StringComparison.OrdinalIgnoreCase))
+            var runValue = ReadRunValue();
+
+            var action = AutostartRepair.Decide(
+                intentEnabled, runAsAdmin, IsAutoStartEnabled(),
+                taskExe, taskLevel, shortcutTarget, runValue, exe);
+
+            // 空闲终结检查：旧任务（2026-12-30 之前注册的）带系统默认 StopOnIdleEnd=true，
+            // 用户从空闲回到座位时常驻实例会被 Task Scheduler 杀掉。其余都对、只差这一项时
+            // 按档位重建一次（RegisterTaskDefinition 的 CREATE_OR_UPDATE 会顺带刷新其余设置）。
+            if (action == AutostartRepairAction.None && intentEnabled && taskExe is not null
+                && QueryLogonTaskIdleStopEnabled() == true)
             {
-                mismatch = true;
+                action = runAsAdmin ? AutostartRepairAction.RebuildAdminTask : AutostartRepairAction.RebuildTaskOnly;
+                Log.Debug("event=autostart-idle-stop-mismatch action=" + action);
             }
 
-            string? runValue;
-            using (var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false))
-            {
-                runValue = key?.GetValue(RunValueName) as string;
-            }
-
-            if (!string.IsNullOrWhiteSpace(runValue) &&
-                runValue.IndexOf(exe, StringComparison.OrdinalIgnoreCase) < 0)
-            {
-                mismatch = true;
-            }
-
-            // 缺失也算需要修：开关语义是「三处一起」，任一通道不见了就整体重建，
-            // 否则用户会遇到「明明开着自启，换个入口就不灵」。
-            if (string.IsNullOrWhiteSpace(taskExe) ||
-                string.IsNullOrWhiteSpace(shortcutTarget) ||
-                string.IsNullOrWhiteSpace(runValue))
-            {
-                mismatch = true;
-            }
-
-            Log.Debug("event=autostart-check exe=" + exe
+            Log.Debug("event=autostart-check intent=" + (intentEnabled ? "on" : "off")
+                + " tier=" + (runAsAdmin ? "admin" : "normal")
+                + " exe=" + exe
                 + " task=" + (taskExe ?? "<none>")
+                + " runLevel=" + (taskLevel?.ToString() ?? "<none>")
                 + " lnk=" + (shortcutTarget ?? "<none>")
                 + " run=" + (runValue ?? "<none>")
-                + " mismatch=" + mismatch);
+                + " action=" + action);
 
-            if (!mismatch)
+            switch (action)
             {
-                return;
-            }
+                case AutostartRepairAction.None:
+                    return;
 
-            // 只修坏的那一条。Run/lnk 都正确时不必整体重写（少写注册表，也不会连带把
-            // 那条改不了的计划任务再撞一次 0x80070005）。
-            var runOk = !string.IsNullOrWhiteSpace(runValue)
-                && runValue.IndexOf(exe, StringComparison.OrdinalIgnoreCase) >= 0;
-            var lnkOk = !string.IsNullOrWhiteSpace(shortcutTarget)
-                && string.Equals(shortcutTarget, exe, StringComparison.OrdinalIgnoreCase);
-            var taskOk = !string.IsNullOrWhiteSpace(taskExe)
-                && string.Equals(taskExe, exe, StringComparison.OrdinalIgnoreCase);
+                case AutostartRepairAction.RemoveAll:
+                    if (TrySetAutoStart(false, out var removeMessage))
+                    {
+                        Log.Info("event=autostart-removed-to-match-intent exe=" + exe + " | " + removeMessage);
+                    }
+                    else
+                    {
+                        LastRepairFailure = removeMessage;
+                        Log.Warn("event=autostart-remove-failed exe=" + exe + " | " + removeMessage);
+                    }
 
-            if (!runOk || !lnkOk)
-            {
-                if (TrySetAutoStart(true, out var message))
-                {
-                    Log.Info("event=autostart-repaired exe=" + exe + " | " + message);
-                }
-                else
-                {
-                    LastRepairFailure = message;
-                    Log.Warn("event=autostart-repair-failed exe=" + exe + " | " + message);
-                }
+                    return;
 
-                return;
-            }
+                case AutostartRepairAction.RebuildAll:
+                    if (TrySetAutoStart(true, out var rebuildMessage))
+                    {
+                        Log.Info("event=autostart-repaired exe=" + exe + " | " + rebuildMessage);
+                    }
+                    else
+                    {
+                        LastRepairFailure = rebuildMessage;
+                        Log.Warn("event=autostart-repair-failed exe=" + exe + " | " + rebuildMessage);
+                    }
 
-            if (!taskOk)
-            {
-                if (TryInstallLogonTask(exe, runAsAdmin: false, out var taskDetail))
-                {
-                    Log.Info("event=autostart-task-repaired exe=" + exe);
-                }
-                else
-                {
-                    LastRepairFailure = taskDetail;
-                    Log.Warn("event=autostart-task-repair-failed exe=" + exe + " | " + taskDetail);
-                }
+                    return;
+
+                case AutostartRepairAction.RebuildTaskOnly:
+                    if (TryInstallLogonTask(exe, runAsAdmin: false, out var taskMessage))
+                    {
+                        Log.Info("event=autostart-task-repaired exe=" + exe);
+                    }
+                    else
+                    {
+                        LastRepairFailure = taskMessage;
+                        Log.Warn("event=autostart-task-repair-failed exe=" + exe + " | " + taskMessage);
+                    }
+
+                    return;
+
+                case AutostartRepairAction.RebuildAdminTask:
+                    if (TryInstallLogonTask(exe, runAsAdmin: true, out var adminMessage))
+                    {
+                        Log.Info("event=autostart-task-repaired scope=admin exe=" + exe);
+                    }
+                    else
+                    {
+                        LastRepairFailure = adminMessage;
+                        Log.Warn("event=autostart-task-repair-failed scope=admin exe=" + exe + " | " + adminMessage);
+                    }
+
+                    return;
             }
         }
         catch (Exception ex)
         {
             Log.Debug("event=autostart-repair-error " + Log.Flatten(ex));
+        }
+    }
+
+    /// <summary>读注册表 Run 项里记着的值；不存在或读不到返回 null。</summary>
+    private static string? ReadRunValue()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
+            return key?.GetValue(RunValueName) as string;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

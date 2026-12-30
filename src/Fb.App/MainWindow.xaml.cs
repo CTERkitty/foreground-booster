@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Fb.App.Controls;
 using Fb.App.Services;
 using Fb.App.ViewModels;
@@ -139,7 +140,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 半径超过短边一半时几何会自交，夹到一半（MinWidth=980 下实际不会触发，仅作保护）。
+        // 半径超过短边一半时几何会自交，夹到一半（MinWidth=780 下实际不会触发，仅作保护）。
         r = Math.Min(r, Math.Min(w, h) / 2);
         ShellRoot.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
     }
@@ -151,15 +152,54 @@ public partial class MainWindow : Window
         base.OnSourceInitialized(e);
 
         MeasureDesktop();
-        // 默认宽度取最窄（= MinWidth 980）：用户要求启动即窄；只有工作区比它还窄时才跟随屏幕。
-        // MinWidth 在 XAML 里固定为 980，运行期可读（非 NaN），这里直接以它为下限来源，避免两处魔法数漂移。
-        var minW = double.IsNaN(MinWidth) || MinWidth <= 0 ? 980.0 : MinWidth;
-        var w = Math.Min(minW, _dipWork.Width);
-        var h = Math.Min(960, Math.Max(540, _dipWork.Height - 130));
-        Width = w;
-        Height = h;
-        Left = _dipWork.Left + Math.Max(0, (_dipWork.Width - w) / 2);
-        Top = _dipWork.Top + Math.Max(0, (_dipWork.Height - h) / 2);
+        // 1080p + 175% 时工作区只有约 1097 × 585 DIP：最小尺寸必须向工作区低头，
+        // 否则 WPF 会把 Height 顶回 MinHeight（旧值 660 DIP = 1155 物理像素），窗口必然出屏。
+        // 具体策略与回归用例见 Fb.Core.WindowFit。
+        var fit = WindowFit.Fit(_dipWork.Left, _dipWork.Top, _dipWork.Width, _dipWork.Height);
+        MinWidth = fit.MinWidth;
+        MinHeight = fit.MinHeight;
+        Width = fit.Width;
+        Height = fit.Height;
+        Left = fit.Left;
+        Top = fit.Top;
+        LogLayout("source-init");
+    }
+
+    /// <summary>
+    /// 跨显示器拖动导致 DPI 改变时，工作区（DIP）会跟着变。等 WPF 完成本次 DPI 调整后，
+    /// 再把最小尺寸与当前矩形收进新工作区：只在新屏幕装不下时缩边/挪位，不改用户调好的大小。
+    /// </summary>
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            MeasureDesktop();
+            MinWidth = Math.Min(WindowFit.MinWidthLimit, _dipWork.Width);
+            MinHeight = Math.Min(WindowFit.MinHeightLimit, _dipWork.Height);
+            if (Width > _dipWork.Width) Width = _dipWork.Width;
+            if (Height > _dipWork.Height) Height = _dipWork.Height;
+            if (Left < _dipWork.Left) Left = _dipWork.Left;
+            if (Top < _dipWork.Top) Top = _dipWork.Top;
+            if (Left + Width > _dipWork.Right) Left = Math.Max(_dipWork.Left, _dipWork.Right - Width);
+            if (Top + Height > _dipWork.Bottom) Top = Math.Max(_dipWork.Top, _dipWork.Bottom - Height);
+            LogLayout($"dpi-changed {oldDpi.DpiScaleX:F3}->{newDpi.DpiScaleX:F3}");
+        }));
+    }
+
+    private void LogLayout(string phase)
+    {
+        try
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            Log.Info($"event=window-layout phase={phase} scale={dpi.DpiScaleX:F3} "
+                     + $"work={_dipWork.X:F1},{_dipWork.Y:F1},{_dipWork.Width:F1},{_dipWork.Height:F1} "
+                     + $"min={MinWidth:F1}x{MinHeight:F1} size={Width:F1}x{Height:F1} "
+                     + $"actual={ActualWidth:F1}x{ActualHeight:F1} pos={Left:F1},{Top:F1} state={WindowState}");
+        }
+        catch
+        {
+        }
     }
 
     /// <summary>
@@ -413,6 +453,8 @@ public partial class MainWindow : Window
         }
         else
         {
+            // 最大化前重新量一次当前显示器：把窗口拖到另一台显示器后 _dipWork 可能已过期。
+            MeasureDesktop();
             _restoreRect = new Rect(Left, Top, Width, Height);
             var work = _dipWork.Width > 200 ? _dipWork : SystemParameters.WorkArea;
             Left = work.Left;

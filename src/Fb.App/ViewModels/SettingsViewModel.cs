@@ -51,7 +51,9 @@ public sealed class SettingsViewModel : ObservableObject
         OpenLogsCommand = new RelayCommand(() => ShellServices.OpenFolder(ShellServices.LogDirectory));
         ResetDefaultsCommand = new RelayCommand(ResetDefaults);
 
-        _autoStartEnabled = ShellServices.IsAutoStartEnabled();
+        // 开关回显用持久化的用户意图（v1.2.37 起），不再由三处通道反推：
+        // 通道被清空时界面仍显示用户开过的状态，启动自愈负责把通道补回来。
+        _autoStartEnabled = settings.Current.AutoStartEnabled;
         _autoStartRunAsAdmin = settings.Current.AutoStartRunAsAdmin;
         _autoSkipJitter = settings.Current.AutoSkipJitter;
         _logLevelName = settings.Current.LogLevel;
@@ -147,6 +149,7 @@ public sealed class SettingsViewModel : ObservableObject
         get => _autoStartEnabled;
         set
         {
+            var previous = _autoStartEnabled;
             if (!SetProperty(ref _autoStartEnabled, value))
             {
                 return;
@@ -154,14 +157,28 @@ public sealed class SettingsViewModel : ObservableObject
 
             if (ShellServices.TrySetAutoStart(value, out var message, _autoStartRunAsAdmin))
             {
+                // 成功：意图落盘，之后即使通道被清空，启动自愈也能按意图重建。
+                _settings.Update(s => s with { AutoStartEnabled = value });
                 AutoStartStatus = message;
                 InvalidateAutoStartDiagnostics();
                 return;
             }
 
-            // 写失败就回滚 UI，不让界面显示一个不存在的状态。
-            _autoStartEnabled = ShellServices.IsAutoStartEnabled();
-            OnPropertyChanged(nameof(AutoStartEnabled));
+            // 失败分两种处理：
+            //  a) 管理员档 + 打开：失败原因几乎总是「当前权限建不了最高权限的计划任务」。
+            //     意图保留（开关停在开、落盘），用户点「以管理员重新启动」后，下次启动的
+            //     自愈会自动补建任务，不需要再回来拨一次开关。
+            //  b) 其余：回滚到上一个意图，不让界面显示一个不存在的状态。
+            if (value && _autoStartRunAsAdmin)
+            {
+                _settings.Update(s => s with { AutoStartEnabled = true });
+            }
+            else
+            {
+                _autoStartEnabled = previous;
+                OnPropertyChanged(nameof(AutoStartEnabled));
+            }
+
             AutoStartStatus = message;
             InvalidateAutoStartDiagnostics();
         }
@@ -536,8 +553,13 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>用户改了档位或自启开关之后，把缓存的自启判定作废，下次读属性时重算。</summary>
-    private void InvalidateAutoStartDiagnostics()
+    /// <summary>
+    /// 把缓存的自启判定作废，下次读属性时重算。
+    /// 用户改档位/开关之后，以及<b>启动自愈跑完之后</b>（<c>App.OnStartup</c> 调这里）都要调：
+    /// 自愈在 VM 构造之后才写 <c>LastRepairFailure</c>，WPF 不会自己重读绑定，
+    /// 不推这一次，「自愈失败」警告条会一直停在自愈之前的空值（2026-12-29 实测复现）。
+    /// </summary>
+    public void InvalidateAutoStartDiagnostics()
     {
         _autoStartTaskHint = null;
         _autoStartWarning = null;

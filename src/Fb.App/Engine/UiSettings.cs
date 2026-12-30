@@ -32,6 +32,19 @@ public sealed record UiSettings
     /// <summary>上次使用的档位（<c>Light</c> / <c>Standard</c> / <c>Extreme</c>），自动恢复时用。</summary>
     public string EngineTier { get; init; } = "Standard";
 
+    /// <summary>开机自启开关的用户意图（是否开着）。持久化，供设置页回显与启动自愈使用。</summary>
+    /// <remarks>
+    /// <b>为什么必须持久化。</b>v1.2.36 及更早的版本，开关状态不落盘，只由三处通道反推
+    /// （<c>IsAutoStartEnabled()</c>）。通道被整体清空（重装/升级时卸载器删除、或外部清理）后，
+    /// 程序就把自启当成"关着"，自愈不再重建，用户的开机自启静默失效——2026-12-29 本机实测如此。
+    /// 现在意图单独落盘：<c>AutoStartEnabledKeyPresent</c> 为 false 表示旧 config（还没有这个键），
+    /// 启动时由 <c>App.OnStartup</c> 用通道反推一次并落盘（一次性迁移），之后意图为准。
+    /// </remarks>
+    public bool AutoStartEnabled { get; init; }
+
+    /// <summary>config 里是否真的写了 <c>autoStartEnabled</c> 键。false = 旧版本配置，需要一次性迁移。</summary>
+    public bool AutoStartEnabledKeyPresent { get; init; }
+
     /// <summary>
     /// 开机自启是否走「管理员权限」档：true 时只写登录计划任务、且任务用
     /// <c>TASK_RUNLEVEL_HIGHEST</c>（登录时静默提权，不弹 UAC）；false 时写三处通道、任务用最低权限。
@@ -169,6 +182,8 @@ public sealed class UiSettingsStore
                 EngineEnabled = ReadBool(ui, "engineEnabled"),
                 EngineTier = ReadString(ui, "engineTier", "Standard"),
                 AutoStartRunAsAdmin = ReadBool(ui, "autoStartRunAsAdmin"),
+                AutoStartEnabled = ReadBool(ui, "autoStartEnabled"),
+                AutoStartEnabledKeyPresent = ui["autoStartEnabled"] is not null,
                 AutoSkipJitter = ReadBool(ui, "autoSkipJitter", fallback: true),
                 // T8：旧 config.json 没有这个键时取默认值 "System"（跟随系统）。
                 ThemeMode = ReadString(ui, "themeMode", nameof(Fb.Core.Theming.ThemeMode.System)),
@@ -220,6 +235,7 @@ public sealed class UiSettingsStore
                     ["engineEnabled"] = settings.EngineEnabled,
                     ["engineTier"] = settings.EngineTier,
                     ["autoStartRunAsAdmin"] = settings.AutoStartRunAsAdmin,
+                    ["autoStartEnabled"] = settings.AutoStartEnabled,
                     ["autoSkipJitter"] = settings.AutoSkipJitter,
                     ["themeMode"] = settings.ThemeMode,
                 };

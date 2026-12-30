@@ -104,6 +104,13 @@ public partial class App : Application
         Settings = new UiSettingsStore();
         Settings.Reload();
 
+        // 一次性迁移（v1.2.37 起）：旧 config 没有 autoStartEnabled 键 → 用三处通道反推意图并落盘。
+        // 之后设置页开关回显与启动自愈都以这个持久化意图为准；通道被清空也能自愈重建。
+        if (!Settings.Current.AutoStartEnabledKeyPresent)
+        {
+            Settings.Update(s => s with { AutoStartEnabled = ShellServices.IsAutoStartEnabled() });
+        }
+
         // T8：主题要在建窗口**之前**应用好，否则第一帧会先画成 App.xaml 里静态合并的深色，
         // 再被换成浅色（浅色档位下会看到一次明显的黑闪）。
         // 这里传的是"当前档位"的取值委托而不是快照：设置页改了档位之后，同一个服务
@@ -175,10 +182,14 @@ public partial class App : Application
             _ = ViewModel.RestoreAllAsync("emergency-hotkey");
         };
 
-        // 便携自愈：程序被拷到别的目录、或换台电脑拷过来之后，旧的启动项还指着老路径，
-        // 开机就会启动失败。这里只在「自启已开启且记录的路径与当前 exe 不符」时重写三条通道，
-        // 绝不会凭空创建启动项（自启默认仍是关的）。
-        ShellServices.RepairAutoStartIfNeeded(Settings.Current.AutoStartRunAsAdmin);
+        // 便携自愈：按持久化的用户意图（autoStartEnabled + 管理员档）校验三处通道——
+        // 换目录后旧启动项指着老路径、或通道被整体清空（重装/升级/外部清理），都在这里重建；
+        // 意图关且通道空时不动（自启默认仍然是关的，绝不凭空创建）。
+        ShellServices.RepairAutoStartIfNeeded(Settings.Current.AutoStartRunAsAdmin, Settings.Current.AutoStartEnabled);
+
+        // 自愈跑完推一次失效通知：LastRepairFailure 是 VM 构造之后才写的，
+        // WPF 不会自己重读绑定——不推这一次，设置页的「自愈失败」警告条会停在空值。
+        ViewModel.Settings.InvalidateAutoStartDiagnostics();
 
         _ = RecoverStaleAsync();
         _ = AutoResumeAsync(isAutoStart);

@@ -19,7 +19,7 @@
 ; ============================================================
 
 #define MyAppExe "ForegroundBooster.exe"
-#define MyAppVersion "1.2.35"
+#define MyAppVersion "1.2.38"
 
 [Setup]
 ; --- 应用标识 ---
@@ -109,6 +109,9 @@ Filename: "{win}\System32\cmd.exe"; Parameters: "/c if exist ""%APPDATA%\Microso
 [Code]
 var
   SystemRuntimeDetected: Boolean;
+  // 升级前备份的 config.json（v1.2.37 起）：旧版卸载器会整删用户数据目录，
+  // 备份在 {tmp}，躲过卸载；装完在 ssInstall 还原，自启意图与引擎记忆不丢。
+  UpgradeConfigBackup: String;
 
 // 在指定 dotnet 根目录下找 shared\Microsoft.WindowsDesktop.App\8.0.*
 function HasDesktopRuntime8(const Root: string): Boolean;
@@ -188,6 +191,17 @@ begin
     Log('未检测到系统 .NET 8 WindowsDesktop 运行时 -> 自带运行时（完整安装，约 120 MB）');
   // 重装/修复时主程序可能正在运行，它占用的 exe/dll 会导致覆盖失败——先关进程再装。
   KillAppInstances;
+  // 升级保留用户设置（v1.2.37）：旧版卸载器的 [UninstallDelete] 会整删
+  // %LOCALAPPDATA%\ForegroundBooster（含 config.json），自启意图与引擎记忆会随之丢。
+  // 这里先备份到 {tmp}（不在用户数据目录里，躲过卸载），装完再还原。
+  UpgradeConfigBackup := ExpandConstant('{tmp}\fb-config-upgrade.json');
+  if FileExists(ExpandConstant('{localappdata}\ForegroundBooster\config.json')) then
+  begin
+    if CopyFile(ExpandConstant('{localappdata}\ForegroundBooster\config.json'), UpgradeConfigBackup, True) then
+      Log('已备份 config.json 用于升级保留')
+    else
+      Log('config.json 备份失败（继续安装，不阻断）');
+  end;
   Result := True;
 end;
 
@@ -197,7 +211,20 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
+  begin
     ClearElevationFlags;
+    // 还原升级前备份的用户设置（只有升级时才有备份；全新安装时文件不存在，自然跳过）。
+    // 自启意图（autoStartEnabled / autoStartRunAsAdmin）随之回来，装完拉起程序时，
+    // 启动自愈会按意图把自启通道重建好（管理员档需一次提权，见设置页警告条）。
+    if FileExists(UpgradeConfigBackup) then
+    begin
+      if CopyFile(UpgradeConfigBackup, ExpandConstant('{localappdata}\ForegroundBooster\config.json'), True) then
+        Log('升级后已还原 config.json')
+      else
+        Log('config.json 还原失败（不阻断安装）');
+      DeleteFile(UpgradeConfigBackup);
+    end;
+  end;
 end;
 
 function InitializeUninstall: Boolean;
